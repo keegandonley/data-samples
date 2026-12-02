@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="864pt" height="486pt" viewBox="0 0 864 486" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <title>Friday Ski 2026-01-16 1027: stats</title>
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:title>Friday Ski 2026-01-16 1027: stats</dc:title>
+    <dc:description>Stats card with the activity's key numbers as large text: distance, moving and elapsed time, elevation gain, average pace or speed, heart rate, calories and two sport-specific values.</dc:description>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:source>https://hypothesis.sh/datasets/fit_activities/friday-ski-2026-01-16.fit</dc:source>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>hypothesis.sh sample images</dc:title>
+     </cc:Agent>
+    </dc:creator>
+    <dc:rights>
+     <cc:Agent>
+      <dc:title>FIT activity recordings by hypothesis.sh (https://hypothesis.sh/datasets/fit_activities), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).</dc:title>
+     </cc:Agent>
+    </dc:rights>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 486 
+L 864 486 
+L 864 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="patch_2">
+   <path d="M 34.56 257.58 
+L 220.32 257.58 
+L 220.32 116.64 
+L 34.56 116.64 
+z
+" style="fill: #f4f7fb; stroke: #dde7f0; stroke-linejoin: miter"/>
+  </g>
+  <g id="patch_3">
+   <path d="M 237.6 257.58 
+L 423.36 257.58 
+L 423.36 116.64 
+L 237.6 116.64 
+z
+" style="fill: #f4f7fb; stroke: #dde7f0; stroke-linejoin: miter"/>
+  </g>
+  <g id="patch_4">
+   <path d="M 440.64 257.58 
+L 626.4 257.58 
+L 626.4 116.64 
+L 440.64 116.64 
+z
+" style="fill: #f4f7fb; stroke: #dde7f0; stroke-linejoin: miter"/>
+  </g>
+  <g id="patch_5">
+   <path d="M 643.68 257.58 
+L 829.44 257.58 
+L 829.44 116.64 
+L 643.68 116.64 
+z
+" style="fill: #f4f7fb; stroke: #dde7f0; stroke-linejoin: miter"/>
+  </g>
+  <g id="patch_6">
+   <path d="M 34.56 417.96 
+L 220.32 417.96 
+L 220.32 277.02 
+L 34.56 277.02 
+z
+" style="fill: #f4f7fb; stroke: #dde7f0; stroke-linejoin: miter"/>
+  </g>
+  <g id="patch_7">
+   <path d="M 237.6 417.96 
+L 423.36 417.96 
+L 423.36 277.02 
+L 237.6 277.02 
+z
+" style="fill: #f4f7fb; stroke: #dde7f0; stroke-linejoin: miter"/>
+  </g>
+  <g id="patch_8">
+   <path d="M 440.64 417.96 
+L 626.4 417.96 
+L 626.4 277.02 
+L 440.64 277.02 
+z
+" style="fill: #f4f7fb; stroke: #dde7f0; stroke-linejoin: miter"/>
+  </g>
+  <g id="patch_9">
+   <path d="M 643.68 417.96 
+L 829.44 417.96 
+L 829.44 277.02 
+L 643.68 277.02 
+z
+" style="fill: #f4f7fb; stroke: #dde7f0; stroke-linejoin: miter"/>
+  </g>
+  <g id="text_1">
+   <text style="font-weight: 700; font-size: 22px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="34.56" y="48.6" transform="rotate(-0 34.56 48.6)">Friday Ski 2026-01-16 1027</text>
+  </g>
+  <g id="text_2">
+   <text style="font-size: 13px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="34.56" y="77.76" transform="rotate(-0 34.56 77.76)">Alpine Skiing · 2026-01-16 09:27 (UTC-07:00)</text>
+  </g>
+  <g id="text_3">
+   <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="47.52" y="148.23" transform="rotate(-0 47.52 148.23)">DISTANCE</text>
+  </g>
+  <g id="text_4">
+   <text style="font-weight: 700; font-size: 23px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="47.52" y="204.12" transform="rotate(-0 47.52 204.12)">41.48 km</text>
+  </g>
+  <g id="text_5">
+   <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="47.52" y="238.14" transform="rotate(-0 47.52 238.14)">25.78 mi</text>
+  </g>
+  <g id="text_6">
+   <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="250.56" y="148.23" transform="rotate(-0 250.56 148.23)">MOVING TIME</text>
+  </g>
+  <g id="text_7">
+   <text style="font-weight: 700; font-size: 23px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="250.56" y="204.12" transform="rotate(-0 250.56 204.12)">3:56:23</text>
+  </g>
+  <g id="text_8">
+   <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="250.56" y="238.14" transform="rotate(-0 250.56 238.14)">Elapsed 6:40:28</text>
+  </g>
+  <g id="text_9">
+   <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="453.6" y="148.23" transform="rotate(-0 453.6 148.23)">ELEVATION GAIN</text>
+  </g>
+  <g id="text_10">
+   <text style="font-weight: 700; font-size: 23px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="453.6" y="204.12" transform="rotate(-0 453.6 204.12)">3,112 m</text>
+  </g>
+  <g id="text_11">
+   <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="453.6" y="238.14" transform="rotate(-0 453.6 238.14)">Descent 3,275 m</text>
+  </g>
+  <g id="text_12">
+   <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="656.64" y="148.23" transform="rotate(-0 656.64 148.23)">AVG SPEED</text>
+  </g>
+  <g id="text_13">
+   <text style="font-weight: 700; font-size: 23px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="656.64" y="204.12" transform="rotate(-0 656.64 204.12)">10.5 km/h</text>
+  </g>
+  <g id="text_14">
+   <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="656.64" y="238.14" transform="rotate(-0 656.64 238.14)">6.5 mph</text>
+  </g>
+  <g id="text_15">
+   <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="47.52" y="308.61" transform="rotate(-0 47.52 308.61)">AVG HEART RATE</text>
+  </g>
+  <g id="text_16">
+   <text style="font-weight: 700; font-size: 23px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="47.52" y="364.5" transform="rotate(-0 47.52 364.5)">115 bpm</text>
+  </g>
+  <g id="text_17">
+   <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="47.52" y="398.52" transform="rotate(-0 47.52 398.52)">Max 174 bpm</text>
+  </g>
+  <g id="text_18">
+   <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="250.56" y="308.61" transform="rotate(-0 250.56 308.61)">CALORIES</text>
+  </g>
+  <g id="text_19">
+   <text style="font-weight: 700; font-size: 23px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="250.56" y="364.5" transform="rotate(-0 250.56 364.5)">3,793 kcal</text>
+  </g>
+  <g id="text_20">
+   <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="453.6" y="308.61" transform="rotate(-0 453.6 308.61)">SKI RUNS</text>
+  </g>
+  <g id="text_21">
+   <text style="font-weight: 700; font-size: 23px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="453.6" y="364.5" transform="rotate(-0 453.6 364.5)">13</text>
+  </g>
+  <g id="text_22">
+   <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="453.6" y="398.52" transform="rotate(-0 453.6 398.52)">2,861 m vertical drop</text>
+  </g>
+  <g id="text_23">
+   <text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="656.64" y="308.61" transform="rotate(-0 656.64 308.61)">MAX SPEED</text>
+  </g>
+  <g id="text_24">
+   <text style="font-weight: 700; font-size: 23px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="656.64" y="364.5" transform="rotate(-0 656.64 364.5)">63.1 km/h</text>
+  </g>
+  <g id="text_25">
+   <text style="font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="656.64" y="398.52" transform="rotate(-0 656.64 398.52)">39.2 mph</text>
+  </g>
+  <g id="text_26">
+   <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="8.64" y="480.430359" transform="rotate(-0 8.64 480.430359)">Device: Not identified (FIT manufacturer 'development', product 42).   FIT activity recordings by hypothesis.sh (https://hypothesis.sh/datasets/fit_activities), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).</text>
+  </g>
+ </g>
+</svg>
