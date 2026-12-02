@@ -19,7 +19,7 @@ All 118 elements: identity and table layout, electron configuration, oxidation s
 |---|---|---|---|
 | Lightest (atomic weight) | Hydrogen (H, 1) | 1.008 | Atomic Weight (u) |
 | Heaviest (atomic weight) | Oganesson (Og, 118) | 294.214 | Atomic Weight (u) |
-| Highest melting point | Tungsten (W, 74) | 3,683.15 | Melting Point (K) |
+| Highest melting point | Tungsten (W, 74) | 3683.15 | Melting Point (K) |
 | Lowest melting point | Hydrogen (H, 1) | 14.01 | Melting Point (K) |
 | Densest | Rhenium (Re, 75) | 21,000 | Density (kg/m³) |
 | Most electronegative | Fluorine (F, 9) | 3.98 | Electronegativity (Pauling) |
@@ -36,8 +36,8 @@ A few element rows (selected columns):
 | 1 | H | Hydrogen | 1 | 1 | s | 1.008 | 0.08987 | 14.01 | 20.28 | 2.2 | 1766 |
 | 6 | C | Carbon | 2 | 14 | p | 12.011 |  |  |  | 2.55 | 1789 |
 | 8 | O | Oxygen | 2 | 16 | p | 15.999 |  | 54.8 | 90.15 | 3.44 | 1774 |
-| 26 | Fe | Iron | 4 | 8 | d | 55.845 | 7874 | 1,811.15 | 3,134.15 | 1.83 | -5000 |
-| 79 | Au | Gold | 6 | 11 | d | 196.967 | 19,320 | 1,337.33 | 3,213.15 | 2.54 | -6000 |
+| 26 | Fe | Iron | 4 | 8 | d | 55.845 | 7874 | 1811.15 | 3134.15 | 1.83 | -5000 |
+| 79 | Au | Gold | 6 | 11 | d | 196.967 | 19,320 | 1337.33 | 3213.15 | 2.54 | -6000 |
 | 80 | Hg | Mercury | 6 | 12 | d | 200.592 | 13,600 | 234.32 | 629.88 | 2 |  |
 | 92 | U | Uranium | 7 |  | f | 238.029 | 19,050 | 1407 | 4203 | 1.38 | 1789 |
 | 118 | Og | Oganesson | 7 | 18 | p | 294.214 |  |  | 353.15 |  | 2002 |
