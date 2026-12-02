@@ -70,7 +70,7 @@ _The PDF version of this report has charts of these counts._
 | 18th century | 1700 | 1799 | 20 | 16.9% | H, Be, C, N, O, Mg, S, Cl, Ti, Cr, Mn, Co, Ni, Sr, Y, Zr, Mo, Te, W, U |
 | 19th century | 1800 | 1899 | 50 | 42.4% | He, Li, B, F, Ne, Na, Al, Si, Ar, K, Ca, Sc, V, Ga, Ge, Se, Br, Kr, Rb, Nb, Ru, Rh, Pd, Cd, In, I, Xe, Cs, Ba, La, Ce, Pr, Nd, Sm, Gd, Tb, Dy, Ho, Er, Tm, Yb, Ta, Os, Ir, Tl, Po, Rn, Ra, Ac, Th |
 | 20th century | 1900 | 1999 | 30 | 25.4% | Tc, Pm, Eu, Lu, Hf, Re, At, Fr, Pa, Np, Pu, Am, Cm, Bk, Cf, Es, Fm, Md, No, Lr, Rf, Db, Sg, Bh, Hs, Mt, Ds, Rg, Cn, Fl |
-| 21th century | 2000 | 2099 | 5 | 4.2% | Nh, Mc, Lv, Ts, Og |
+| 21st century | 2000 | 2099 | 5 | 4.2% | Nh, Mc, Lv, Ts, Og |
 | Year unknown |  |  | 6 | 5.1% | Zn, Sn, Sb, Hg, Pb, Bi |
 | Total |  |  | 118 | 100.0% |  |
 
