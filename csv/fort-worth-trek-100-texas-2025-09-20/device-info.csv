@@ -1,0 +1,19 @@
+timestamp (UTC-05:00),serial_number,manufacturer,product,software_version,device_index,source_type,garmin_product,device_type,local_device_type,field_24 (undocumented),hardware_version,battery_status,ant_network,battery_level (%),antplus_device_type,cum_operating_time (s),battery_voltage (V),field_15 (undocumented),field_16 (undocumented),field_31 (undocumented),field_13 (undocumented),field_9 (undocumented)
+2025-09-20T07:21:10,3485457993,garmin,4440,13.14,creator,local,edge_1050,,,,,,,,,,,,,,,
+2025-09-20T07:21:10,,garmin,4440,13.14,1,local,edge_1050,4,barometer,,,,,,,,,,,,,
+2025-09-20T07:21:10,,garmin,3865,13,2,local,gnss,0,gps,,,,,,,,,,,,,
+2025-09-20T07:21:10,769477214,polar_electro,2,1,3,antplus,,120,,24660574,1,ok,antplus,30,heart_rate,,,,,,,
+2025-09-20T07:21:10,3908829394,sram,1052,1.3,4,antplus,,11,,84666620,0,new,antplus,,bike_power,1130240,1.671875,,,,,
+2025-09-20T07:21:10,1421245705,sram,1037,2.04,5,antplus,,34,,86135262,0,new,antplus,,shifting,7136,3.15625,1,,,,
+2025-09-20T09:42:22,3485457993,garmin,4440,13.14,creator,local,edge_1050,,,,,,,,,,,,,,,
+2025-09-20T09:42:22,,garmin,4440,13.14,1,local,edge_1050,4,barometer,,,,,,,,,,,,,
+2025-09-20T09:42:22,,garmin,3865,13,2,local,gnss,0,gps,,,,,,,,,,,,,
+2025-09-20T09:42:22,769477214,polar_electro,2,1,3,antplus,,120,,24660574,1,ok,antplus,30,heart_rate,,,29527,3853,528,26,88
+2025-09-20T09:42:22,3908829394,sram,1052,1.3,4,antplus,,11,,84666620,0,new,antplus,,bike_power,1138624,1.671875,28819,3844,553,7,88
+2025-09-20T09:42:22,1421245705,sram,1037,2.04,5,antplus,,34,,86135262,0,new,antplus,,shifting,15584,3.15625,28842,4312,541,11,87
+2025-09-20T15:50:11,3485457993,garmin,4440,13.14,creator,local,edge_1050,,,,,,,,,,,,,,,
+2025-09-20T15:50:11,,garmin,4440,13.14,1,local,edge_1050,4,barometer,,,,,,,,,,,,,
+2025-09-20T15:50:11,,garmin,3865,13,2,local,gnss,0,gps,,,,,,,,,,,,,
+2025-09-20T15:50:11,769477214,polar_electro,2,1,3,antplus,,120,,24660574,1,low,antplus,10,heart_rate,,,102889,8711,1827,150,92
+2025-09-20T15:50:11,3908829394,sram,1052,1.3,4,antplus,,11,,84666620,0,new,antplus,,bike_power,1159488,1.671875,103917,7686,1845,10,93
+2025-09-20T15:50:11,1421245705,sram,1037,2.04,5,antplus,,34,,86135262,0,new,antplus,,shifting,36400,3.15625,104910,10281,1786,17,91

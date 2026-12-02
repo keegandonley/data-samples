@@ -1,0 +1,14 @@
+start_position_lat (semicircles),start_position_long (semicircles),start_time (UTC-05:00),timestamp (UTC-05:00),sport,sub_sport,event,event_type,total_elapsed_time (s),total_timer_time (s),total_distance (m),total_calories (kcal),avg_speed (m/s),max_speed (m/s),avg_heart_rate (bpm),max_heart_rate (bpm),avg_cadence (rpm),max_cadence (rpm),avg_power (watts),max_power (watts),total_ascent (m),max_altitude (m),min_altitude (m),total_work (J),avg_running_cadence (strides/min),max_running_cadence (strides/min),enhanced_min_altitude (m),enhanced_max_altitude (m),enhanced_max_speed (m/s),enhanced_avg_speed (m/s),description (developer field)
+361099494,-1166346222,2026-05-03T11:55:54,2026-05-03T12:59:48,running,generic,lap,stop,3834,3821,10384.4,852,2.718,5,161,189,76,86,235,382,46,141,131,899600,76,86,131,141,5,2.718,"Run Further Plan (Week 3/11)
+
+2.5mi at a conversational pace
+0.5mi at 8:40/mi
+2mi at a conversational pace
+
+◼ Running Summary ◼
+📊 RP 227, Int 0.94, Vol 94
+✨ Recovery time 25 hour
+
+◼ Peak Paces (GAP) ◼
+⚡ 100m  4:4 /km, 328w 
+⚡ 400m  4"

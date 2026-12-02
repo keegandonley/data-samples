@@ -1,0 +1,7 @@
+timestamp (UTC-05:00),event_type,event,event_group,data,timer_trigger
+2026-05-03T11:55:54,start,timer,0,0,manual
+2026-05-03T12:58:58,stop_all,timer,0,1,auto
+2026-05-03T12:59:00,start,timer,0,1,auto
+2026-05-03T12:59:05,stop_all,timer,0,1,auto
+2026-05-03T12:59:14,start,timer,0,1,auto
+2026-05-03T12:59:40,stop_all,session,0,0,

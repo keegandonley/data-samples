@@ -1,0 +1,35 @@
+Old West Austin - Deep Eddy 2026-05-03 1155,
+,
+Description,"Sample workbook built from one recording in the hypothesis.sh dataset 'FIT activity recordings': Real activity recordings in Garmin's FIT format: a road ride, a ski day, a hike, and a run."
+Source dataset,https://hypothesis.sh/datasets/fit_activities
+Source file,https://hypothesis.sh/datasets/fit_activities/old-west-austin-deep-eddy-2026-05-03.fit
+File size (bytes),96936
+License,CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Attribution,"FIT activity recordings by hypothesis.sh (https://hypothesis.sh/datasets/fit_activities), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)."
+Upstream source,Recorded by hypothesis.sh
+Retrieved,2026-12-02
+Decoded with,Garmin FIT SDK for Python (garmin-fit-sdk 21.223.0)
+Local time,All local times are UTC-05:00. The offset is the file's activity local_timestamp minus its UTC timestamp; no time zone is assumed.
+,
+Sheet,Contents
+Summary,"Session-level values from the file, one per row as Metric, Value, Unit. Miles, mph and steps/min rows are formulas over the metric rows above them."
+Laps,"One row per lap message (4 laps), with every lap field that has a value in this file. The last row is a Total row: sums (formulas) of the time, distance, ascent/descent, work, calorie and count columns."
+Splits,"Per-kilometre splits, then per-mile splits (Split Unit says which), computed from the records. The last split of each unit is the partial remainder. Times at split boundaries are interpolated by distance; Moving Time is time with the device timer running, from the file's timer start/stop events; pace uses Moving Time; Avg HR is weighted by moving time."
+Records,"Every record message in the file (3814 rows, none dropped or thinned), in file order. Latitude and longitude are converted from FIT semicircles to decimal degrees; all other values are as recorded, in the units in each header. Undocumented Field columns are fields the FIT profile doesn't name, shown raw."
+HR Zones,"Time in each heart-rate zone with its share of the total (formulas). The file defines no heart-rate zones, so these are percentage-of-max bands (50/60/70/80/90/100%) of this activity's own max HR, 189 bpm (the session max; the file stores no max-HR setting). A boundary value belongs to the zone above it, each record interval counts toward the zone of the HR at its end, and only time with the timer running counts."
+Session,"Every session message in the file (1 message), one row each, with every field that has a value, raw as decoded (scale and offset applied, units in the headers, date-times as local time)."
+File ID,"Every file_id message in the file (1 message), one row each, with every field that has a value, raw as decoded (scale and offset applied, units in the headers, date-times as local time)."
+File Creator,"Every file_creator message in the file (1 message), one row each, with every field that has a value, raw as decoded (scale and offset applied, units in the headers, date-times as local time)."
+Device Info,"Every device_info message in the file (1 message), one row each, with every field that has a value, raw as decoded (scale and offset applied, units in the headers, date-times as local time)."
+Workout,"Every workout message in the file (1 message), one row each, with every field that has a value, raw as decoded (scale and offset applied, units in the headers, date-times as local time)."
+Developer Data ID,"Every developer_data_id message in the file (1 message), one row each, with every field that has a value, raw as decoded (scale and offset applied, units in the headers, date-times as local time)."
+Field Description,"Every field_description message in the file (4 messages), one row each, with every field that has a value, raw as decoded (scale and offset applied, units in the headers, date-times as local time)."
+Event,"Every event message in the file (6 messages), one row each, with every field that has a value, raw as decoded (scale and offset applied, units in the headers, date-times as local time)."
+Activity,"Every activity message in the file (1 message), one row each, with every field that has a value, raw as decoded (scale and offset applied, units in the headers, date-times as local time)."
+About,"This sheet: source, license and attribution, and how each sheet was built."
+,
+Note,Details
+Moving time,Moving Time in the Summary is the file's session timer time (total_timer_time): elapsed time minus the periods the device timer was stopped or auto-paused.
+Total descent,"The file has no session descent value, so Total Descent is computed from the record altitudes: a change counts once altitude has moved at least 2 m from the last counted point. The same rule gives an ascent of 52 m against the file's 46 m."
+Columns left out,legacy duplicates shown once: speed (same values as enhanced_speed in every record message); altitude (same values as enhanced_altitude in every record message); avg_speed (same values as enhanced_avg_speed in every lap message); max_speed (same values as enhanced_max_speed in every lap message)
+Records,All 3814 record messages are included; nothing is downsampled.

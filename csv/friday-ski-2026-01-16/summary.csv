@@ -1,0 +1,25 @@
+Metric,Value,Unit
+Activity,Friday Ski 2026-01-16 1027,
+Sport,alpine_skiing,
+Sub-Sport,generic,
+Start Time (local),2026-01-16T09:27:46,UTC-07:00
+"End Time (local, last record)",2026-01-16T16:08:11,UTC-07:00
+Elapsed Time,6:40:28,h:mm:ss
+Moving Time (timer time),3:56:23,h:mm:ss
+Distance,41.4844,km
+Distance,25.777211087250457,mi
+Total Ascent,3112,m
+Total Descent (computed from records),3275,m
+Max Altitude,3398,m
+Min Altitude,2861,m
+Avg Speed (moving),10.53,km/h
+Avg Speed (moving),6.543038654259126,mph
+Max Speed,63.072,km/h
+Max Speed,39.191123836793125,mph
+Avg Heart Rate,115,bpm
+Max Heart Rate,174,bpm
+Calories,3793,kcal
+Laps,16,
+Records,13767,rows in Records sheet
+Device,"Not identified (FIT manufacturer 'development', product 42)",
+Notes (from file),Icy one 🥶 hell of a time though!,

@@ -1,0 +1,2 @@
+timestamp (UTC-05:00),total_timer_time (s),local_timestamp (local wall clock),num_sessions,type,event,event_type
+2025-09-20T07:21:10,24273.459,2025-09-20T07:21:10,1,manual,activity,stop

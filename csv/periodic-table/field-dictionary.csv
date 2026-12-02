@@ -1,0 +1,40 @@
+Field,Column Header (Elements sheet),Type,Unit,Nullable,Description
+atomic_number,Atomic Number,integer,,false,Number of protons.
+symbol,Symbol,string,,false,IUPAC chemical symbol.
+name,Name,string,,false,"IUPAC element name (IUPAC spellings: Aluminium, Caesium, Sulfur)."
+period,Period,integer,,false,"Period (row), 1–7."
+group,Group,integer,,true,"IUPAC group, 1–18. Null for the f-block (La–Yb, Ac–No), per the IUPAC 2021 layout with Lu and Lr in group 3."
+block,Block,string,,false,"Electron block: s, p, d, or f."
+grid_row,Grid Row,integer,,false,Row in the conventional 18-column layout. The f-block sits on rows 9 (La–Yb) and 10 (Ac–No); row 8 is the gap above them.
+grid_column,Grid Column,integer,,false,"Column in the 18-column layout. For the f-block rows, 3–16."
+atomic_weight,Atomic Weight (u),number,u,false,"Standard atomic weight. For elements with no stable isotope, the mass of a long-lived isotope."
+electron_configuration,Electron Configuration,string,,false,"Ground-state configuration: largest noble-gas core, then subshells by n and l, e.g. ""[Ar] 3d6 4s2"". Predicted for superheavy elements."
+oxidation_states,Oxidation States,integer[],,false,"All known oxidation states, ascending."
+common_oxidation_states,Common Oxidation States,integer[],,false,"The most common oxidation states, ascending."
+standard_state,"Standard State (25 °C, 1 atm)",string,,true,"solid, liquid, or gas at 25 °C and 1 atm, derived from the melting and boiling points."
+crystal_system,Crystal System,string,,true,"Crystal system of the solid: cubic, hexagonal, trigonal, tetragonal, orthorhombic, or monoclinic."
+melting_point,Melting Point (K),number,K,true,Melting point.
+boiling_point,Boiling Point (K),number,K,true,Boiling point.
+density,Density (kg/m³),number,kg/m³,true,"Measured density in the standard state. Equal to g/L, so gases read naturally."
+specific_heat,Specific Heat (J/(kg·K)),number,J/(kg·K),true,Specific heat capacity.
+thermal_conductivity,Thermal Conductivity (W/(m·K)),number,W/(m·K),true,Thermal conductivity.
+electrical_conductivity,Electrical Conductivity (S/m),number,S/m,true,Electrical conductivity.
+speed_of_sound,Speed of Sound (m/s),number,m/s,true,Speed of sound.
+electronegativity,Electronegativity (Pauling),number,,true,Pauling electronegativity.
+ionization_energy,First Ionization Energy (eV),number,eV,true,First ionization energy.
+atomic_radius,Atomic Radius (pm),number,pm,true,Atomic radius.
+covalent_radius,Covalent Radius (pm),number,pm,true,Covalent radius.
+mohs_hardness,Mohs Hardness (0–10),number,,true,"Mohs hardness, 0–10 scale."
+discovery_year,Discovery Year (negative = BCE),integer,,true,"Year of discovery. Negative is BCE, and approximate for elements known since antiquity."
+discovered_by,Discovered By,string[],,false,Credited discoverers. Empty when unknown or ancient.
+cas_number,CAS Number,string,,true,CAS Registry Number.
+pubchem_cid,PubChem CID,integer,,true,PubChem compound ID.
+ec_number,EC Number,string,,true,EC (EINECS) number.
+wikidata_id,Wikidata ID,string,,false,Wikidata item the record was built from.
+,,,,,
+Dataset notes,,,,,
+1,"Period, group, block, and grid position are derived from the atomic number.",,,,
+2,"Where Wikidata gives several values, a preferred-rank value wins; otherwise the value most entries agree on (within 1%), and null when there is no majority.",,,,
+3,"Values computed by density functional theory are excluded, so densities and other properties are measured values.",,,,
+4,"Values outside physically plausible bounds, or that differ from an independent reference beyond a set tolerance, are excluded as null rather than served.",,,,
+5,"null always means unknown or excluded, never zero.",,,,

@@ -1,0 +1,27 @@
+Metric,Value,Unit
+Activity,Halfway House - Morses Mill 2026-06-21 1220,
+Sport,hiking,
+Sub-Sport,generic,
+Start Time (local),2026-06-21T13:20:08,UTC-04:00
+"End Time (local, last record)",2026-06-21T18:43:32,UTC-04:00
+Elapsed Time,5:23:24,h:mm:ss
+Moving Time (timer time),4:14:58,h:mm:ss
+Distance,11.2911,km
+Distance,7.015964268670961,mi
+Total Ascent,745,m
+Total Descent (computed from records),748,m
+Max Altitude,1295,m
+Min Altitude,557,m
+Avg Pace (moving),22:35,min/km
+Avg Pace (moving),36:21,min/mi
+Best Pace (from max speed),7:56,min/km
+Best Pace (from max speed),12:46,min/mi
+Avg Heart Rate,115,bpm
+Max Heart Rate,152,bpm
+Avg Cadence,28,rpm
+Max Cadence,127,rpm
+Calories,1944,kcal
+Laps,7,
+Records,19403,rows in Records sheet
+Device,"Not identified (FIT manufacturer 'development', product 42)",
+Notes (from file),"Such a fun hike! Steep pretty much the whole time and a quick thunder storm in the middle, plus amazing views!",

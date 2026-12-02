@@ -1,0 +1,44 @@
+Metric,Value,Unit
+Activity,Old West Austin - Deep Eddy 2026-05-03 1155,
+Sport,running,
+Sub-Sport,generic,
+Start Time (local),2026-05-03T11:55:54,UTC-05:00
+"End Time (local, last record)",2026-05-03T12:59:40,UTC-05:00
+Elapsed Time,1:03:54,h:mm:ss
+Moving Time (timer time),1:03:41,h:mm:ss
+Distance,10.3844,km
+Distance,6.45256700866937,mi
+Total Ascent,46,m
+Total Descent (computed from records),48,m
+Max Altitude,141,m
+Min Altitude,131,m
+Avg Pace (moving),6:08,min/km
+Avg Pace (moving),9:52,min/mi
+Best Pace (from max speed),3:20,min/km
+Best Pace (from max speed),5:22,min/mi
+Avg Heart Rate,161,bpm
+Max Heart Rate,189,bpm
+Avg Cadence,76,strides/min
+Avg Cadence,152,steps/min
+Max Cadence,86,strides/min
+Max Cadence,172,steps/min
+Avg Power,235,W
+Max Power,382,W
+Total Work,899.6,kJ
+Calories,852,kcal
+Laps,4,
+Records,3814,rows in Records sheet
+Device,"Not identified (FIT manufacturer 'development', product 42)",
+Notes (from file),"Run Further Plan (Week 3/11)
+
+2.5mi at a conversational pace
+0.5mi at 8:40/mi
+2mi at a conversational pace
+
+◼ Running Summary ◼
+📊 RP 227, Int 0.94, Vol 94
+✨ Recovery time 25 hour
+
+◼ Peak Paces (GAP) ◼
+⚡ 100m  4:4 /km, 328w 
+⚡ 400m  4",

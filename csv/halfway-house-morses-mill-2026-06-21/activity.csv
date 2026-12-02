@@ -1,0 +1,2 @@
+timestamp (UTC-04:00),local_timestamp (local wall clock),num_sessions,type,event,event_type,total_timer_time (s)
+2026-06-21T18:43:32,2026-06-21T18:43:32,1,manual,activity,stop,15298

@@ -1,0 +1,18 @@
+Periodic table of elements,
+,
+Description,"All 118 elements: identity and table layout, electron configuration, oxidation states, thermal, electrical, and atomic properties, discovery, and registry identifiers."
+Source,https://hypothesis.sh/datasets/periodic_table
+License,CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Attribution,"Periodic table of elements by hypothesis.sh (https://hypothesis.sh/datasets/periodic_table), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)."
+Upstream source,"Wikidata (https://www.wikidata.org), licensed CC0 1.0"
+Upstream retrieved (UTC),2026-11-18T16:10:49
+Retrieved from hypothesis.sh,2026-12-02
+Primary key,atomic_number
+Element count,118
+,
+Sheet,Contents
+Elements,"All 118 elements, one row each, with every field from the dataset. Empty cells are unknown or excluded values (the dataset's null), never zero. Oxidation states are listed with signs; multiple discoverers are separated by semicolons."
+By Period and Block,"Element counts per period (rows) and electron block (columns), with the first and last element of each period and its average atomic weight. Counts and averages are formulas over the Elements sheet."
+By Discovery Century,Element counts by the century of discovery. Elements known since antiquity (negative or pre-1000 years) are grouped together; elements with no discovery year are counted separately. Counts are formulas over the Elements sheet.
+Field Dictionary,"One row per field: the dataset field name, its column header here, type, unit, whether it can be empty, and its description; then the dataset's notes."
+About,"This sheet: source, license and attribution, and how the workbook was built."

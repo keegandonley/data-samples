@@ -1,0 +1,2 @@
+timestamp (UTC-05:00),manufacturer,product,software_version,device_index,device_type,source_type,local_device_type
+2026-05-03T11:55:54,development,42,1,creator,4,local,barometer

@@ -1,0 +1,40 @@
+Metric,Value,Unit
+Activity,Fort Worth - Trek 100 Texas 2025-09-20 0721,
+Sport,cycling,
+Sub-Sport,road,
+Sport Profile (device),ROAD RIDE,
+Start Time (local),2025-09-20T07:21:10,UTC-05:00
+"End Time (local, last record)",2025-09-20T15:49:30,UTC-05:00
+Elapsed Time,8:28:19,h:mm:ss
+Moving Time (timer time),6:44:33,h:mm:ss
+Distance,168.7189,km
+Distance,104.83706404597152,mi
+Total Ascent,1464,m
+Total Descent,1474,m
+Avg Speed (moving),25.0236,km/h
+Avg Speed (moving),15.548944166070148,mph
+Max Speed,57.87720000000001,km/h
+Max Speed,35.963224767358625,mph
+Avg Heart Rate,163,bpm
+Max Heart Rate,185,bpm
+Avg Cadence,88,rpm
+Max Cadence,123,rpm
+Avg Power,147,W
+Max Power,762,W
+Normalized Power,172,W
+FTP (threshold power setting),255,W
+Intensity Factor,0.674,
+Training Stress Score,306.1,
+Total Work,3567.91,kJ
+Calories,4186,kcal
+Avg Temperature,32,°C
+Max Temperature,44,°C
+Min Temperature,23,°C
+Avg Respiration Rate,34.47,breaths/min
+Max Respiration Rate,48.78,breaths/min
+Aerobic Training Effect,5,0–5
+Anaerobic Training Effect,1.7,0–5
+Laps,21,
+Records,24300,rows in Records sheet
+Device,Garmin Edge 1050 (software 13.14),
+Sensors,Polar Electro heart rate; Sram bike power; Sram shifting,

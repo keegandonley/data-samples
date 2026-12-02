@@ -1,0 +1,5 @@
+developer_data_index,field_definition_number,fit_base_type_id,field_name,units,key
+0,0,132,Form Power,Watts,0
+0,1,136,Leg Spring Stiffness,kN/m,1
+0,2,7,description,,2
+0,3,132,Air Power,Watts,3

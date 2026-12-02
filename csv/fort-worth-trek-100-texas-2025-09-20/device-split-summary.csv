@@ -1,0 +1,4 @@
+timestamp (UTC-05:00),total_timer_time (s),message_index,num_splits,split_type,total_distance (m),avg_speed (m/s),max_speed (m/s),avg_vert_speed (m/s),total_calories (kcal),max_distance (m),start_time (UTC-05:00),field_85 (undocumented),field_86 (undocumented),field_88 (undocumented),total_ascent (m),total_descent (m),avg_cadence (rpm),max_cadence (rpm),avg_power (watts),max_power (watts),normalized_power (watts),avg_ascent (m),max_ascent (m),metabolic_calories (kcal),avg_heart_rate (bpm),max_heart_rate (bpm),avg_temperature (C),min_temperature (C)
+2025-09-20T07:21:10,0,0,0,34,,,,,,,,,,,,,,,,,,,,,,,,
+2025-09-20T07:21:10,24271.481,1,1,42,168718.92,6.951,16.077,0,4186,168718.92,2025-09-20T07:23:51,0,0,0,1464,1474,88.25,123,147,762,172,1464,1464,618,163,185,32,23
+2025-09-20T07:21:10,24207.402,2,114,16,168482,6.96,16.077,0,4181,4940.94,2025-09-20T07:24:56,0,0,0,1463,1473,88.3203125,123,147,762,172,13,43,616,163,185,32,23
