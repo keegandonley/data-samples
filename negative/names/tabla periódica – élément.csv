@@ -1,0 +1,9 @@
+Period,s-block,p-block,d-block,f-block,Total,First Element,Last Element,Avg Atomic Weight (u)
+1,2,0,0,0,2,Hydrogen (H),Helium (He),2.505301
+2,2,6,0,0,8,Lithium (Li),Neon (Ne),13.4946607825
+3,2,6,0,0,8,Sodium (Na),Argon (Ar),30.09938371
+4,2,6,10,0,18,Potassium (K),Krypton (Kr),60.6788910556
+5,2,6,10,0,18,Rubidium (Rb),Xenon (Xe),106.2078982222
+6,2,6,10,14,32,Caesium (Cs),Radon (Rn),174.236498025
+7,2,6,10,14,32,Francium (Fr),Oganesson (Og),261.1410203938
+Total,14,36,40,28,118,,,
