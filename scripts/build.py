@@ -4,8 +4,8 @@
     python scripts/build.py --refresh    # download again first
     python scripts/build.py --retrieved 2026-12-02   # set the retrieval date written into the outputs
 
-Outputs: xlsx/, csv/, md/, pdf/, the image folders (png/ jpg/ gif/ webp/ avif/ svg/ tiff/ bmp/ heic/)
-and README.md, which indexes them.
+Outputs: xlsx/, csv/, md/, pdf/, the image folders (png/ jpg/ gif/ webp/ avif/ svg/ tiff/ bmp/ heic/),
+negative/ (broken files derived from those outputs, see negative.py) and README.md, which indexes them.
 """
 import argparse
 import sys
@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import CACHE, ROOT, download  # noqa: E402
 import fit  # noqa: E402
 import images  # noqa: E402
+import negative  # noqa: E402
 import periodic  # noqa: E402
 import readme  # noqa: E402
 import reports  # noqa: E402
@@ -54,6 +55,8 @@ def main():
 
     inventory = images.render_all(CACHE, out / "csv", out)
     print(f"images written: {len(inventory)} images")
+    neg = negative.build(out)
+    print(f"negative test files written: {len(neg)}")
     readme.write(out, CACHE, inventory, retrieved)
     print("README.md written")
 

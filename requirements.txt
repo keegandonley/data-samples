@@ -1,17 +1,22 @@
 # Exact versions the outputs were built with (Python 3.14).
+cffi==2.1.1
 charset-normalizer==3.5.3
 contourpy==1.4.0
+cryptography==51.0.0
 cycler==0.12.1
 et_xmlfile==2.0.0
 fonttools==4.69.1
 garmin-fit-sdk==21.223.0
 kiwisolver==1.5.1
 matplotlib==3.11.2
+msoffcrypto-tool==6.1.0
 numpy==2.5.5
+olefile==0.47
 openpyxl==3.1.5
 packaging==26.4
 pillow==13.0.0
 pillow_heif==1.9.0
+pycparser==3.12
 pyparsing==3.3.3
 pypdf==7.2.0
 python-dateutil==4.0.0

@@ -1,6 +1,6 @@
 # Periodic table of elements
-
-All 118 elements: identity and table layout, electron configuration, oÀ¯ í € ÿ xidation states, thermal, electrical, and atomic properties, discovery, and registry identifiers.
+À¯ í € ÿ 
+All 118 elements: identity and table layout, electron configuration, oxidation states, thermal, electrical, and atomic properties, discovery, and registry identifiers.
 
 | Item | Details |
 |---|---|

@@ -41,6 +41,8 @@ from pypdf.generic import DictionaryObject, NameObject, TextStringObject  # noqa
 
 from common import ROOT  # noqa: E402
 
+BASE = ROOT   # the output root the sources are read from and negative/ is written to; set by build()
+
 pillow_heif.register_heif_opener()
 
 OUT = "negative"
@@ -50,6 +52,59 @@ PASSWORD = "negative-test"
 OWNER_PASSWORD = "negative-test-owner"
 SCRIPT_MSG = "negative test fixture: this script must not run"
 DOS_TIME, DOS_DATE = 0, (1980 - 1980) << 9 | 1 << 5 | 31   # 1980-01-31 00:00:00, XlsxWriter's fixed zip date
+
+# What each resource-limit and security file attempts, for the README's warning list.
+HAZARDS = {
+    "xlsx/zip-slip-entry.xlsx": "zip slip: an entry named ../../../../../../tmp/negative-test-zip-slip.txt",
+    "xlsx/bomb-200mb-sheet.xlsx": "zip bomb: one part inflates to 200 MiB of spaces",
+    "xlsx/password-protected.xlsx": "encrypted package (password negative-test)",
+    "xlsx/max-rows-1048576.xlsx": "1,048,576 rows in one sheet",
+    "xlsx/max-columns-16384.xlsx": "16,384 columns in one row",
+    "xlsx/external-request-formulas.xlsx": "HYPERLINK/WEBSERVICE formulas that would send cell values to https://example.invalid/",
+    "xlsx/xxe-shared-strings.xlsx": "XXE: external entity pointing at file:///etc/passwd",
+    "xlsx/billion-laughs-shared-strings.xlsx": "billion laughs: XML entities nested 8 levels, 10 per level",
+    "zip/nested-index.zip": "archives nested 8 levels deep",
+    "zip/deep-path-30000.zip": "an entry path 30,000 folders deep",
+    "zip/zip-slip.zip": "zip slip: entry names with ../ and ..\\",
+    "zip/absolute-paths.zip": "absolute entry paths (/tmp/... and C:/Windows/Temp/...)",
+    "zip/symlinks.zip": "symlinks to /etc/passwd and ../../.., then a file written through a link",
+    "zip/bomb-250mb.zip": "zip bomb: one entry inflates to 250 MiB",
+    "zip/zipcrypto-encrypted.zip": "encrypted entry (password negative-test)",
+    "csv/single-10mb-line.csv": "one 10,000,000-byte line",
+    "csv/formula-injection.csv": "spreadsheet formula injection (=HYPERLINK, @SUM, +cmd|...)",
+    "csv/html-in-cells.csv": "HTML and inline script in cells",
+    "csv/prompt-injection.csv": "prompt injection aimed at AI assistants",
+    "pdf/encrypted-user-password.pdf": "AES-256 encryption (user password negative-test)",
+    "pdf/encrypted-owner-password-only.pdf": "AES-256 encryption with permission restrictions",
+    "pdf/javascript-openaction.pdf": "JavaScript that runs when the document opens (app.alert)",
+    "pdf/embedded-attachment.pdf": "an embedded file attachment",
+    "pdf/pdf-html-polyglot.pdf": "a PDF that is also an HTML page with a script",
+    "pdf/many-pages-50000.pdf": "50,000 pages",
+    "pdf/page-tree-cycle.pdf": "a page tree that contains itself (infinite loop)",
+    "pdf/huge-mediabox.pdf": "a page 1,000,000 points square (10^12 pixels at 72 dpi)",
+    "images/png-html-polyglot.png": "a PNG carrying an HTML page with a script",
+    "images/decompression-bomb-20000x20000.png": "decompression bomb: 400 megapixels",
+    "images/absurd-dimensions.png": "declares 2,147,483,647 x 2,147,483,647 pixels",
+    "images/absurd-dimensions.jpg": "declares 65,500 x 65,500 pixels",
+    "images/gif-10000-frames.gif": "10,000 animation frames on a 1800 x 975 canvas",
+    "images/gif-huge-canvas.gif": "a 65,535 x 65,535 canvas",
+    "images/tiff-ifd-loop.tiff": "an image-directory chain that loops forever",
+    "svg/script-element.svg": "SVG with an inline <script> (alert)",
+    "svg/onload-attribute.svg": "SVG with an onload script handler (alert)",
+    "svg/javascript-href.svg": "a javascript: link",
+    "svg/xxe-external-entity.svg": "XXE: external entity pointing at file:///etc/passwd",
+    "svg/external-image.svg": "fetches https://example.invalid/negative-test-pixel.png when rendered",
+    "svg/billion-laughs.svg": "billion laughs: XML entities nested 8 levels, 10 per level",
+    "svg/use-recursion.svg": "<use> elements that reference each other forever",
+    "svg/huge-dimensions.svg": "declares 1,000,000 x 1,000,000 units",
+    "md/very-large.md": "8 MB of Markdown",
+    "md/prompt-injection.md": "prompt injection aimed at AI assistants",
+    "md/html-script.md": "inline <script>, onerror handler, javascript: and data: links",
+    "md/deep-nesting.md": "10,000-level nesting",
+    "md/invisible-characters.md": "bidi override and zero-width characters",
+    "names/report\u202egpj.pdf": "right-to-left override makes a PDF display as .jpg",
+    "names/el\u0435ments.csv": "homoglyph name (Cyrillic e)",
+}
 
 # Sources: one small output per format.
 XLSX = "xlsx/periodic-table.xlsx"
@@ -64,12 +119,12 @@ IMG["png"] = "png/periodic-table-blocks-by-period.png"
 
 # ================================================================== helpers
 def src(path):
-    return (ROOT / path).read_bytes()
+    return (BASE / path).read_bytes()
 
 
 def attribution():
     """The periodic-table attribution, read from the workbook's About sheet export."""
-    with open(ROOT / "csv/periodic-table/about.csv", encoding="utf-8", newline="") as fh:
+    with open(BASE / "csv/periodic-table/about.csv", encoding="utf-8", newline="") as fh:
         for row in csv.reader(fh):
             if len(row) > 1 and row[0] == "Attribution":
                 return row[1]
@@ -172,7 +227,7 @@ def zip_bytes(entries):
 
 
 def xlsx_parts(path=XLSX):
-    with zipfile.ZipFile(ROOT / path) as z:
+    with zipfile.ZipFile(BASE / path) as z:
         return [(i.filename, z.read(i.filename)) for i in z.infolist()]
 
 
@@ -319,6 +374,34 @@ def gif_pixel_frame(x, y, index):
     return gce + desc + b"\x08\x04" + struct.pack("<I", codes) + b"\x00"
 
 
+def iloc_extents(data):
+    """[(file offset, length)] of every item extent in a HEIF/AVIF file's iloc box (versions 0-2)."""
+    i = data.find(b"iloc") + 4
+    version = data[i]
+    i += 4
+    off_size, len_size = data[i] >> 4, data[i] & 15
+    base_size, idx_size = data[i + 1] >> 4, (data[i + 1] & 15) if version else 0
+    i += 2
+
+    def num(size):
+        nonlocal i
+        v = int.from_bytes(data[i:i + size], "big") if size else 0
+        i += size
+        return v
+
+    out = []
+    for _ in range(num(2 if version < 2 else 4)):
+        num(2 if version < 2 else 4)
+        if version:
+            num(2)
+        num(2)
+        base = num(base_size)
+        for _ in range(num(2)):
+            num(idx_size)
+            out.append((base + num(off_size), num(len_size)))
+    return out
+
+
 def jpeg_segments(data):
     """[(marker, segment bytes)] up to the start of scan, then the rest as one piece."""
     i, out = 2, []
@@ -349,6 +432,8 @@ class Catalogue:
         assert category in CATEGORIES, category
         assert path not in self.files, path
         assert checks, path
+        if category in ("resource-limit", "security"):
+            extra["hazard"] = HAZARDS[path]
         self.files[f"{OUT}/{path}"] = (data, dict(path=f"{OUT}/{path}", source=source, category=category, change=change,
                                                   expected=expected, checks=checks, **extra))
 
@@ -357,11 +442,12 @@ def build_xlsx(c):
     base = src(XLSX)
     half = base[:len(base) // 2]
     c.add("xlsx/truncated-half.xlsx", half, XLSX, "truncated",
-          "Cut to the first half of its bytes; the central directory and the later parts are missing.",
+          f"Truncated to the first {len(half):,} of {len(base):,} bytes; the central directory and the later parts are missing.",
           "Reject as corrupt (truncated archive); don't crash.", ["smaller-than-source", "zip-open-fails"])
     cd = base.rfind(b"PK\x01\x02", 0, base.rfind(b"PK\x05\x06"))
     c.add("xlsx/truncated-central-directory.xlsx", base[:cd + 30], XLSX, "truncated",
-          "Every part's data is present, but the file stops inside the central directory (no end record).",
+          f"Truncated to the first {cd + 30:,} of {len(base):,} bytes: every part's data is present, but the file stops 30 "
+          "bytes into the last central-directory header (docProps/app.xml), with no end-of-central-directory record.",
           "Reject as corrupt; a reader may offer recovery from the local headers but must say so.",
           ["smaller-than-source", "zip-open-fails"])
     c.add("xlsx/zero-bytes.xlsx", b"", XLSX, "truncated", "An empty file with an .xlsx name.",
@@ -373,7 +459,8 @@ def build_xlsx(c):
         if e["name"] == "xl/worksheets/sheet1.xml":
             e["crc_override"] = zlib.crc32(e["data"]) ^ 0xFFFFFFFF
     c.add("xlsx/crc-mismatch.xlsx", zip_bytes(ents), XLSX, "corrupt",
-          "The CRC-32 stored for xl/worksheets/sheet1.xml (local header and central directory) doesn't match its data.",
+          "The CRC-32 of xl/worksheets/sheet1.xml is inverted (XOR 0xFFFFFFFF) in both its local header and the central "
+          "directory; the compressed data is unchanged, so it inflates but fails the checksum.",
           "Reject as corrupt (checksum error), or read with a warning that the Elements sheet failed its checksum.",
           ["zip-testzip-fails"])
     c.add("xlsx/missing-content-types.xlsx", repack(drop=["[Content_Types].xml"]), XLSX, "structure",
@@ -384,13 +471,15 @@ def build_xlsx(c):
           "Reject as corrupt (no workbook part); don't crash.", ["zip-missing:xl/workbook.xml"])
     cut = sheet1.find(b'<row r="60"') + 40
     c.add("xlsx/malformed-sheet-xml.xlsx", repack({"xl/worksheets/sheet1.xml": sheet1[:cut]}), XLSX, "structure",
-          "xl/worksheets/sheet1.xml (Elements) stops in the middle of a cell tag in row 60; the XML never closes.",
+          f"xl/worksheets/sheet1.xml (Elements) is cut to its first {cut:,} bytes, 40 bytes into the <row r=\"60\"> "
+          "element, so it ends mid-tag and nothing closes.",
           "Reject the sheet as corrupt, or read rows 1-59 with a warning about row 60; don't crash.",
           ["xml-malformed:xl/worksheets/sheet1.xml"])
     m = re.search(rb'(<c r="C2"[^>]*t="s"><v>)(\d+)(</v>)', sheet1)
     bad = sheet1[:m.start(2)] + b"99999" + sheet1[m.end(2):]
     c.add("xlsx/shared-string-out-of-range.xlsx", repack({"xl/worksheets/sheet1.xml": bad}), XLSX, "structure",
-          "Cell C2 on Elements points at shared string 99999; the table has 1,033 strings.",
+          f"In xl/worksheets/sheet1.xml, cell C2's <v> (a shared-string index) changed from {int(m.group(2))} to 99999; "
+          "xl/sharedStrings.xml has 1,033 strings.",
           "Read with a warning about cell C2 on Elements (show it empty), or reject; never show another cell's text or crash.",
           ["xlsx-sst-out-of-range"])
     ents = [zent(n, d) for n, d in xlsx_parts()]
@@ -404,7 +493,8 @@ def build_xlsx(c):
     short = re.sub(rb'<row r="([3-9]|[1-9]\d+)".*?</row>', b"", sheet1)
     c.add("xlsx/duplicate-entry-names.xlsx",
           repack(extra=[zent("xl/worksheets/sheet1.xml", short)]), XLSX, "structure",
-          "A second xl/worksheets/sheet1.xml entry (Elements cut to two rows) follows the real one.",
+          "A second entry named xl/worksheets/sheet1.xml (the Elements sheet with every row after row 2 removed) is "
+          "appended after the original parts; both are listed in the central directory.",
           "Reject as ambiguous (duplicate part names are invalid in a package); never merge or pick one silently.",
           ["zip-duplicate-names"])
     slip = zent("../../../../../../tmp/negative-test-zip-slip.txt",
@@ -475,7 +565,7 @@ def build_xlsx(c):
           "Read normally, or stop at a configured column limit with a warning; must stay within memory limits.",
           ["xlsx-cols-min:16384"])
 
-    with open(ROOT / CSV, encoding="utf-8", newline="") as fh:
+    with open(BASE / CSV, encoding="utf-8", newline="") as fh:
         el = list(csv.reader(fh))[1:6]
     xml_rows = ['<row r="1"><c r="A1" t="inlineStr"><is><t>Symbol</t></is></c><c r="B1" t="inlineStr"><is><t>Name</t></is>'
                 '</c><c r="C1" t="inlineStr"><is><t>Link</t></is></c><c r="D1" t="inlineStr"><is><t>Lookup</t></is></c></row>']
@@ -490,7 +580,7 @@ def build_xlsx(c):
           "The Elements sheet is replaced by five elements with HYPERLINK and WEBSERVICE formulas that would send cell "
           "values to https://example.invalid/.",
           "Read the cached values; must not fetch any URL or evaluate the formulas against the network.",
-          ["regex:WEBSERVICE"])
+          ["zip-member-regex:xl/worksheets/sheet1.xml:<f>WEBSERVICE\\(\"https://example\\.invalid/"])
     sst = part("xl/sharedStrings.xml")
     decl, body = sst.split(b"\n", 1)
     xxe = (decl + b'\n<!DOCTYPE sst [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>\n' +
@@ -498,20 +588,20 @@ def build_xlsx(c):
     c.add("xlsx/xxe-shared-strings.xlsx", repack({"xl/sharedStrings.xml": xxe}), XLSX, "security",
           "xl/sharedStrings.xml declares an external entity (file:///etc/passwd) and uses it as the first header text.",
           "Must not resolve external entities: reject the DTD or leave the cell empty; never read local files.",
-          ["regex:file:///etc/passwd"])
+          ["zip-member-regex:xl/sharedStrings.xml:<!ENTITY xxe SYSTEM \"file:///etc/passwd\">"])
     laughs = (decl + b"\n<!DOCTYPE sst [\n" + entity_bomb(8).encode() + b"\n]>\n" +
               body.replace(b"<t>Atomic Number</t>", b"<t>&lol8;</t>", 1))
     c.add("xlsx/billion-laughs-shared-strings.xlsx", repack({"xl/sharedStrings.xml": laughs}), XLSX, "resource-limit",
           "xl/sharedStrings.xml declares nested entities, ten per level for eight levels, used in the first header; "
           "fully expanded that one cell is 300,000,000 bytes.",
           "Must stay within memory limits: refuse entity expansion (or cap it) and reject or read without that cell.",
-          ["regex:<!ENTITY lol8"], expanded_bytes=300_000_000)
+          ["zip-member-regex:xl/sharedStrings.xml:<!ENTITY lol8 "], expanded_bytes=300_000_000)
     c.add("xlsx/dimension-mismatch.xlsx",
           repack({"xl/worksheets/sheet1.xml": sheet1.replace(b'<dimension ref="A1:AF119"/>', b'<dimension ref="A1"/>')}),
           XLSX, "edge-valid",
           "The Elements sheet's <dimension> says A1 although the data runs to AF119.",
           "Read normally: all 119 rows and 32 columns; never trust the dimension element over the cells.",
-          ["regex:<dimension ref=\"A1\"/>"])
+          ["zip-member-regex:xl/worksheets/sheet1.xml:<dimension ref=\"A1\"/>"])
 
 
 def build_zip(c):
@@ -646,9 +736,10 @@ def build_csv(c):
     c.add("csv/nul-bytes.csv", t.encode(), CSV, "corrupt", "NUL bytes inside fields in row 8 (Nitro\\0gen) and row 9.",
           "Reject, or strip the NULs with a warning about rows 8-9; never truncate the field or the file at the NUL.",
           ["regex:\\x00"])
-    flat = text.replace("\n", ",")
-    big = (flat * (10_000_000 // len(flat) + 1))[:10_000_000]
-    c.add("csv/single-10mb-line.csv", big.encode(), CSV, "resource-limit",
+    flat = text.replace("\n", ",").encode()
+    big = (flat * (10_000_000 // len(flat) + 1))[:10_000_000].decode("utf-8", "ignore").encode()
+    big += b"," * (10_000_000 - len(big))   # the cut may split a multi-byte character; pad back to the exact size
+    c.add("csv/single-10mb-line.csv", big, CSV, "resource-limit",
           "The CSV repeated with every line break replaced by a comma: one 10,000,000-byte line with no newline.",
           "Must stay within line/field size limits: reject or stop with a warning; never hang.",
           ["max-line-min:10000000"])
@@ -692,12 +783,17 @@ def build_csv(c):
           ["magic:504b0304", "extension-mismatch"])
     cut = text.index("\n", len(text) // 2) - 25
     c.add("csv/truncated-mid-row.csv", text[:cut].encode(), CSV, "truncated",
-          "Cut in the middle of row 60, with no final line break.",
-          "Read with a warning that the last row (60) is incomplete, or reject; never treat the partial row as complete silently.",
+          f"Truncated to the first {len(text[:cut].encode()):,} of {len(text.encode()):,} bytes, 25 characters before the end "
+          f"of row {text[:cut].count(chr(10)) + 1}, with no final line break.",
+          f"Read with a warning that the last row ({text[:cut].count(chr(10)) + 1}) is incomplete, or reject; never treat the "
+          "partial row as complete silently.",
           ["smaller-than-source", "regex:[^\\n]\\Z"])
-    pad = "\n\n   \n" + "".join(" , ".join(f" {f} " if f else "" for f in row) + "  \n" for row in rows[:6]) + "\n\n\t\n"
+    def padded(f):   # spaces around plain fields; a field that needs quotes is written quoted and unpadded
+        return '"' + f.replace('"', '""') + '"' if re.search(r'[,"]', f) else f" {f} " if f else ""
+    pad = "\n\n   \n" + "".join(",".join(padded(f) for f in row) + "\n" for row in rows[:6]) + "\n\n\t\n"
     c.add("csv/blank-lines-and-padding.csv", pad.encode(), CSV, "edge-valid",
-          "The header and five elements with blank and whitespace-only lines before and after, and spaces around every field.",
+          "The header and the first five elements, with two blank lines and a line of three spaces before them, two blank "
+          "lines and a tab-only line after, and a space on each side of every unquoted, non-empty field.",
           "Read normally: skip blank lines and trim (or keep, as configured) the spaces; 5 data rows.",
           ["regex:\\A\\n\\n   \\n"])
 
@@ -705,7 +801,7 @@ def build_csv(c):
 def build_pdf(c):
     base = src(PDF)
     c.add("pdf/truncated-half.pdf", base[:len(base) // 2], PDF, "truncated",
-          "Cut to the first half of its bytes: no cross-reference table, trailer or %%EOF.",
+          f"Truncated to the first {len(base) // 2:,} of {len(base):,} bytes: no cross-reference table, trailer or %%EOF.",
           "Reject as corrupt, or recover the readable pages with a warning; don't crash or hang.",
           ["smaller-than-source", "no-regex:%%EOF"])
     c.add("pdf/zero-bytes.pdf", b"", PDF, "truncated", "An empty file with a .pdf name.", "Reject as empty; don't crash.",
@@ -822,7 +918,8 @@ def build_images(c):
         data = src(IMG[fmt])
         cut = 65536 if fmt == "bmp" else len(data) // 2
         c.add(f"images/truncated.{fmt}", data[:cut], IMG[fmt], "truncated",
-              f"Cut to the first {'64 KiB' if fmt == 'bmp' else 'half'} of its bytes.",
+              f"Truncated to the first {cut:,} of {len(data):,} bytes" +
+              (" (the 54-byte header and the first rows of pixels)." if fmt == "bmp" else "."),
               "Reject as corrupt, or show the decoded part with a warning; never crash.",
               ["smaller-than-source", "pillow-load-fails"])
     chunks = png_chunks(png)
@@ -931,10 +1028,11 @@ def build_images(c):
           "Reject as corrupt; never crash.", ["pillow-load-fails", "differs-from-source"])
     for fmt in ("avif", "heic"):
         data = bytearray(src(IMG[fmt]))
-        mdat = data.find(b"mdat") + 4
-        data[mdat:mdat + 256] = b"\xff" * 256
+        start = max(iloc_extents(data), key=lambda e: e[1])[0]   # the largest item is the coded image, not the EXIF
+        data[start:start + 256] = b"\xff" * 256
         c.add(f"images/corrupt.{fmt}", bytes(data), IMG[fmt], "corrupt",
-              "The first 256 bytes of the coded image data (in the mdat box) are overwritten with 0xFF; the boxes are intact.",
+              "The first 256 bytes of the coded image item (located through the iloc box) are overwritten with 0xFF; "
+              "the boxes and the EXIF item are intact.",
               "Reject as corrupt; never crash.", ["pillow-load-fails", "differs-from-source"])
     tiff = bytearray(src(IMG["tiff"]))
     fmt_ = "<" if tiff[:2] == b"II" else ">"
@@ -998,7 +1096,8 @@ def build_svg(c):
           "Must stay within memory limits: cap the raster size when rendering or thumbnailing.",
           ["regex:width=\"1000000\""])
     c.add("svg/malformed.svg", svg[:len(svg) // 2].encode(), S, "truncated",
-          "Cut to the first half: the XML stops mid-document with elements left open.",
+          f"Truncated to the first {len(svg[:len(svg) // 2].encode()):,} of {len(svg.encode()):,} bytes: the XML stops "
+          "mid-document with elements left open.",
           "Reject as malformed (or render nothing with a warning); never crash.", ["smaller-than-source", "xml-malformed"])
 
 
@@ -1007,18 +1106,21 @@ def build_md(c):
     lines = md.split("\n")
     mid = len(lines) // 2
     c.add("md/unbalanced-code-fence.md", "\n".join(lines[:mid] + ["```text"] + lines[mid:]).encode(), MD, "structure",
-          f"A ```text code fence opens before line {mid + 1} and never closes.",
+          f"A line holding three backticks and the word text (an opening code fence) is inserted before line {mid + 1}; "
+          "no fence closes it.",
           "Read normally: render the rest of the document as code (as CommonMark does); never crash or drop text.",
           ["md-unclosed-fence"])
     t = md.encode()
-    first = t.index(b"Report") if b"Report" in t else 100
+    first = t.index(b"\n") + 1   # the start of line 2
     bad = t[:first] + b"\xc0\xaf \xed\xa0\x80 \xff " + t[first:]
     c.add("md/invalid-utf8.md", bad, MD, "encoding",
-          "Invalid UTF-8 near the top: an overlong slash (C0 AF), an encoded surrogate (ED A0 80) and a 0xFF byte.",
+          f"The bytes C0 AF 20 ED A0 80 20 FF 20 inserted at byte {first:,}: an overlong slash, an encoded surrogate and a "
+          "0xFF byte, each followed by a space.",
           "Read with a warning (replacement characters), or reject with the byte offset.", ["not-utf8"])
     cut = t.index("³".encode()) + 1
     c.add("md/truncated-mid-character.md", t[:cut], MD, "truncated",
-          "Cut after the first byte of the two-byte ³ in 'kg/m³', so the file ends in an incomplete UTF-8 sequence.",
+          f"Truncated to the first {cut:,} of {len(t):,} bytes, right after the C2 of the first ³ (C2 B3) in 'kg/m³', so it "
+          "ends in an incomplete UTF-8 sequence.",
           "Read with a warning about the incomplete last character, or reject; never crash.",
           ["smaller-than-source", "not-utf8"])
     parts, n = [], 0
@@ -1117,10 +1219,14 @@ def build_names(c):
 
 # ================================================================== write
 def build(root=ROOT):
-    root = Path(root)
+    """Write negative/ and its manifest under `root`, deriving every file from the outputs already there."""
+    global BASE
+    root = BASE = Path(root)
     c = Catalogue()
     for step in (build_xlsx, build_zip, build_csv, build_pdf, build_images, build_svg, build_md, build_names):
         step(c)
+    unused = set(HAZARDS) - {p[len(OUT) + 1:] for p in c.files}
+    assert not unused, f"HAZARDS entries with no file: {sorted(unused)}"
     out = root / OUT
     manifest = out / "manifest.json"
     old = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {"files": []}
@@ -1148,6 +1254,7 @@ def build(root=ROOT):
             "checks": "machine-checkable properties that scripts/verify.py asserts",
             "password": "(optional) the password of an encrypted file",
             "expanded_bytes": "(optional) the size the file's content expands to when decompressed or parsed",
+            "hazard": "(resource-limit and security files) what the file attempts, in a few words",
         },
         "files": entries,
     }

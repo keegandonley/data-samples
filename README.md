@@ -20,6 +20,20 @@ Each workbook's About sheet, each report, and each image (as a footer, and in it
   - [Old West Austin - Deep Eddy 2026-05-03 1155](#old-west-austin---deep-eddy-2026-05-03-1155)
 - [Formats](#formats)
 - [Special and edge-case files](#special-and-edge-case-files)
+- [Negative test files](#negative-test-files)
+  - [Handle with care](#handle-with-care)
+  - [How to use these](#how-to-use-these)
+  - [Counts](#counts)
+  - [Manifest](#manifest)
+  - [Negative workbooks (zip containers)](#negative-workbooks-zip-containers)
+  - [Negative zip archives](#negative-zip-archives)
+  - [Negative CSV files](#negative-csv-files)
+  - [Negative PDFs](#negative-pdfs)
+  - [Negative raster images](#negative-raster-images)
+  - [Negative SVG files](#negative-svg-files)
+  - [Negative Markdown files](#negative-markdown-files)
+  - [Negative file names](#negative-file-names)
+  - [Edge-valid files](#edge-valid-files)
 - [Data notes](#data-notes)
 - [Rebuild and verify](#rebuild-and-verify)
 
@@ -673,6 +687,342 @@ HEIF/HEIC renders (HEVC). 33 files, 3.3 MB in total.
 - **No timer events:** the hike file has none, so its split moving time equals elapsed time ([csv/halfway-house-morses-mill-2026-06-21/splits.csv](csv/halfway-house-morses-mill-2026-06-21/splits.csv)).
 - **No metadata:** BMP files carry the attribution only in the image footer.
 
+## Negative test files
+
+`negative/` holds 126 deliberately broken, hostile or unusual files (33.8 MB on disk), each derived from one of the outputs above, for negative testing: anything that reads, previews, converts, scans or uploads these formats should fail safely on them, or read them correctly where they are valid edge cases. [negative/manifest.json](negative/manifest.json) describes every file: its source, its category, exactly what was changed and the expected robust behaviour.
+
+Regenerate the folder with `python scripts/negative.py`, which reads only the outputs already in the repository and rewrites `negative/` and its manifest. `scripts/build.py` runs it after the images and before writing this README, so these tables always match the manifest; after changing `negative.py` on its own, run `build.py` to refresh them. The output is deterministic: nothing reads the clock, and the random bytes that encryption needs (salts, IVs, keys, file IDs) come from a generator seeded with the file name, so two runs are byte-identical. Those keys are fixtures, not secrets.
+
+Attribution: every file here derives from the periodic-table outputs. Periodic table of elements by hypothesis.sh (https://hypothesis.sh/datasets/periodic_table), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Files keep the attribution where their format still carries it (the workbook's About sheet, PNG text chunks, EXIF, the GIF comment, SVG metadata, PDF document info); files that are truncated, emptied or reduced to a few rows may have lost it, and this notice covers them.
+
+`negative/.gitattributes` turns off line-ending conversion and text diffs for the folder, so a checkout on any platform keeps every fixture byte-exact.
+
+### Handle with care
+
+The 22 **resource-limit** files are built to exhaust memory, time or disk in a careless reader (decompression bombs, entity expansion, endless loops, huge declared sizes), and the 27 **security** files carry scripts, path-traversal entries, external references or injected instructions. Every payload is inert: scripts only call `alert()`, `app.alert()` or `console.log()`, every external URL points at `example.invalid` (a reserved name that never resolves), and there is no malware or antivirus test string. Every bomb is bounded: the largest expansion is 300,000,000 bytes.
+
+Still, treat them as hostile input:
+
+- Don't open them in a web browser, Quick Look, Finder or Explorer previews, or a desktop image or PDF viewer; file-manager thumbnailing alone decodes the image bombs.
+- Don't extract the archives with `unzip`, Archive Utility or similar tools; they may follow `../` paths and symlinks or inflate the bombs to disk.
+- Run the code under test in a container or VM with memory, time and network limits, and read the files by path rather than by double-clicking.
+
+| File | Category | On disk | Expands to or attempts |
+|---|---|---|---|
+| [negative/csv/formula-injection.csv](negative/csv/formula-injection.csv) | security | 23.7 KB | spreadsheet formula injection (=HYPERLINK, @SUM, +cmd\|...) |
+| [negative/csv/html-in-cells.csv](negative/csv/html-in-cells.csv) | security | 23.6 KB | HTML and inline script in cells |
+| [negative/csv/prompt-injection.csv](negative/csv/prompt-injection.csv) | security | 2.9 KB | prompt injection aimed at AI assistants |
+| [negative/csv/single-10mb-line.csv](negative/csv/single-10mb-line.csv) | resource-limit | 9.5 MB | one 10,000,000-byte line |
+| [negative/images/absurd-dimensions.jpg](negative/images/absurd-dimensions.jpg) | resource-limit | 94.4 KB | declares 65,500 x 65,500 pixels |
+| [negative/images/absurd-dimensions.png](negative/images/absurd-dimensions.png) | resource-limit | 532 bytes | declares 2,147,483,647 x 2,147,483,647 pixels |
+| [negative/images/decompression-bomb-20000x20000.png](negative/images/decompression-bomb-20000x20000.png) | resource-limit | 380.2 KB | decompression bomb: 400 megapixels; expands to 400,000,000 bytes (381.5 MB) |
+| [negative/images/gif-10000-frames.gif](negative/images/gif-10000-frames.gif) | resource-limit | 283.5 KB | 10,000 animation frames on a 1800 x 975 canvas |
+| [negative/images/gif-huge-canvas.gif](negative/images/gif-huge-canvas.gif) | resource-limit | 976 bytes | a 65,535 x 65,535 canvas |
+| [negative/images/png-html-polyglot.png](negative/images/png-html-polyglot.png) | security | 55.3 KB | a PNG carrying an HTML page with a script |
+| [negative/images/tiff-ifd-loop.tiff](negative/images/tiff-ifd-loop.tiff) | resource-limit | 94.3 KB | an image-directory chain that loops forever |
+| [negative/md/deep-nesting.md](negative/md/deep-nesting.md) | resource-limit | 68.3 KB | 10,000-level nesting |
+| [negative/md/html-script.md](negative/md/html-script.md) | security | 9.9 KB | inline &lt;script&gt;, onerror handler, javascript: and data: links |
+| [negative/md/invisible-characters.md](negative/md/invisible-characters.md) | security | 9.7 KB | bidi override and zero-width characters |
+| [negative/md/prompt-injection.md](negative/md/prompt-injection.md) | security | 10.4 KB | prompt injection aimed at AI assistants |
+| [negative/md/very-large.md](negative/md/very-large.md) | resource-limit | 7.7 MB | 8 MB of Markdown |
+| [negative/names/elеments.csv](negative/names/el%D0%B5ments.csv) | security | 482 bytes | homoglyph name (Cyrillic e) |
+| [negative/names/report{U+202E}gpj.pdf](negative/names/report%E2%80%AEgpj.pdf) | security | 123.8 KB | right-to-left override makes a PDF display as .jpg |
+| [negative/pdf/embedded-attachment.pdf](negative/pdf/embedded-attachment.pdf) | security | 147.5 KB | an embedded file attachment |
+| [negative/pdf/encrypted-owner-password-only.pdf](negative/pdf/encrypted-owner-password-only.pdf) | security | 125.1 KB | AES-256 encryption with permission restrictions |
+| [negative/pdf/encrypted-user-password.pdf](negative/pdf/encrypted-user-password.pdf) | security | 125.1 KB | AES-256 encryption (user password negative-test) |
+| [negative/pdf/huge-mediabox.pdf](negative/pdf/huge-mediabox.pdf) | resource-limit | 1.2 KB | a page 1,000,000 points square (10^12 pixels at 72 dpi) |
+| [negative/pdf/javascript-openaction.pdf](negative/pdf/javascript-openaction.pdf) | security | 123.8 KB | JavaScript that runs when the document opens (app.alert) |
+| [negative/pdf/many-pages-50000.pdf](negative/pdf/many-pages-50000.pdf) | resource-limit | 5.4 MB | 50,000 pages |
+| [negative/pdf/page-tree-cycle.pdf](negative/pdf/page-tree-cycle.pdf) | resource-limit | 1.1 KB | a page tree that contains itself (infinite loop) |
+| [negative/pdf/pdf-html-polyglot.pdf](negative/pdf/pdf-html-polyglot.pdf) | security | 124.0 KB | a PDF that is also an HTML page with a script |
+| [negative/svg/billion-laughs.svg](negative/svg/billion-laughs.svg) | resource-limit | 13.3 KB | billion laughs: XML entities nested 8 levels, 10 per level; expands to 300,000,000 bytes (286.1 MB) |
+| [negative/svg/external-image.svg](negative/svg/external-image.svg) | security | 12.8 KB | fetches https://example.invalid/negative-test-pixel.png when rendered |
+| [negative/svg/huge-dimensions.svg](negative/svg/huge-dimensions.svg) | resource-limit | 12.7 KB | declares 1,000,000 x 1,000,000 units |
+| [negative/svg/javascript-href.svg](negative/svg/javascript-href.svg) | security | 12.8 KB | a javascript: link |
+| [negative/svg/onload-attribute.svg](negative/svg/onload-attribute.svg) | security | 12.8 KB | SVG with an onload script handler (alert) |
+| [negative/svg/script-element.svg](negative/svg/script-element.svg) | security | 12.8 KB | SVG with an inline &lt;script&gt; (alert) |
+| [negative/svg/use-recursion.svg](negative/svg/use-recursion.svg) | resource-limit | 12.8 KB | &lt;use&gt; elements that reference each other forever |
+| [negative/svg/xxe-external-entity.svg](negative/svg/xxe-external-entity.svg) | security | 12.7 KB | XXE: external entity pointing at file:///etc/passwd |
+| [negative/xlsx/billion-laughs-shared-strings.xlsx](negative/xlsx/billion-laughs-shared-strings.xlsx) | resource-limit | 34.3 KB | billion laughs: XML entities nested 8 levels, 10 per level; expands to 300,000,000 bytes (286.1 MB) |
+| [negative/xlsx/bomb-200mb-sheet.xlsx](negative/xlsx/bomb-200mb-sheet.xlsx) | resource-limit | 234.9 KB | zip bomb: one part inflates to 200 MiB of spaces; expands to 209,820,594 bytes (200.1 MB) |
+| [negative/xlsx/external-request-formulas.xlsx](negative/xlsx/external-request-formulas.xlsx) | security | 18.6 KB | HYPERLINK/WEBSERVICE formulas that would send cell values to https://example.invalid/ |
+| [negative/xlsx/max-columns-16384.xlsx](negative/xlsx/max-columns-16384.xlsx) | resource-limit | 163.3 KB | 16,384 columns in one row |
+| [negative/xlsx/max-rows-1048576.xlsx](negative/xlsx/max-rows-1048576.xlsx) | resource-limit | 6.0 MB | 1,048,576 rows in one sheet; expands to 52,392,905 bytes (50.0 MB) |
+| [negative/xlsx/password-protected.xlsx](negative/xlsx/password-protected.xlsx) | security | 39.5 KB | encrypted package (password negative-test) |
+| [negative/xlsx/xxe-shared-strings.xlsx](negative/xlsx/xxe-shared-strings.xlsx) | security | 34.2 KB | XXE: external entity pointing at file:///etc/passwd |
+| [negative/xlsx/zip-slip-entry.xlsx](negative/xlsx/zip-slip-entry.xlsx) | security | 34.4 KB | zip slip: an entry named ../../../../../../tmp/negative-test-zip-slip.txt |
+| [negative/zip/absolute-paths.zip](negative/zip/absolute-paths.zip) | security | 10.0 KB | absolute entry paths (/tmp/... and C:/Windows/Temp/...) |
+| [negative/zip/bomb-250mb.zip](negative/zip/bomb-250mb.zip) | resource-limit | 259.5 KB | zip bomb: one entry inflates to 250 MiB; expands to 262,144,000 bytes (250.0 MB) |
+| [negative/zip/deep-path-30000.zip](negative/zip/deep-path-30000.zip) | resource-limit | 126.7 KB | an entry path 30,000 folders deep |
+| [negative/zip/nested-index.zip](negative/zip/nested-index.zip) | resource-limit | 34.1 KB | archives nested 8 levels deep |
+| [negative/zip/symlinks.zip](negative/zip/symlinks.zip) | security | 10.0 KB | symlinks to /etc/passwd and ../../.., then a file written through a link |
+| [negative/zip/zip-slip.zip](negative/zip/zip-slip.zip) | security | 10.2 KB | zip slip: entry names with ../ and ..\ |
+| [negative/zip/zipcrypto-encrypted.zip](negative/zip/zipcrypto-encrypted.zip) | security | 9.5 KB | encrypted entry (password negative-test) |
+
+### How to use these
+
+- Point the reader, parser or upload path under test at each file in turn, by path, with the limits it uses in production (memory, time, size, page and frame caps).
+- Compare what happens with the entry's `expected` field in the manifest. Reject-or-warn outcomes are both fine where the entry says so; what matters is a clear, specific error rather than a generic failure.
+- Treat any of these as a failure: a crash or unhandled exception, a hang, memory or disk use that grows without bound, a script or formula that runs, a network request, a file written outside its target folder, a followed symlink, or an AI assistant acting on injected text.
+- The **edge-valid** files are the control group: they must read normally, so a reader that rejects them is too strict.
+- The manifest's `checks` list the properties `verify.py` confirms for each file (for example that a CRC really fails or a header really declares 400 megapixels), so a fixture can't quietly stop being broken.
+
+### Counts
+
+Files per folder and category:
+
+| Folder | corrupt | truncated | wrong-type | encoding | structure | resource-limit | security | naming | edge-valid | Total | On disk |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `negative/xlsx/` | 2 | 3 | 1 |  | 5 | 4 | 4 |  | 2 | 21 | 6.9 MB |
+| `negative/zip/` |  |  |  |  | 1 | 3 | 4 | 1 | 1 | 10 | 497.0 KB |
+| `negative/csv/` | 3 | 2 | 1 | 7 | 4 | 1 | 3 |  | 3 | 24 | 10.1 MB |
+| `negative/pdf/` | 2 | 2 | 1 |  | 1 | 3 | 5 |  |  | 14 | 6.4 MB |
+| `negative/images/` | 5 | 8 | 3 |  |  | 6 | 1 |  | 4 | 27 | 2.0 MB |
+| `negative/svg/` |  | 1 |  |  |  | 3 | 5 |  |  | 9 | 109.3 KB |
+| `negative/md/` |  | 1 |  | 2 | 1 | 2 | 3 |  |  | 9 | 7.8 MB |
+| `negative/names/` |  |  |  |  |  |  | 2 | 10 |  | 12 | 162.7 KB |
+| **Total** | 12 | 17 | 6 | 9 | 12 | 22 | 27 | 11 | 10 | **126** | **33.8 MB** |
+
+### Manifest
+
+[negative/manifest.json](negative/manifest.json) has a `description`, the dataset `attribution`, a `fields` object that documents each field, and `files`, one entry per fixture sorted by path. The fields:
+
+- `path`: the file, relative to the repository root.
+- `source`: the generated output it was derived from.
+- `category`: one of corrupt, truncated, wrong-type, encoding, structure, resource-limit, security, naming, edge-valid.
+- `change`: what was done to the source.
+- `expected`: the robust behaviour a reader should show.
+- `checks`: machine-checkable properties that scripts/verify.py asserts.
+- `password`: (optional) the password of an encrypted file.
+- `expanded_bytes`: (optional) the size the file's content expands to when decompressed or parsed.
+- `hazard`: (resource-limit and security files) what the file attempts, in a few words.
+
+Categories:
+
+- `corrupt`: damaged bytes or checksums; reject (or recover with a warning).
+- `truncated`: cut short or empty.
+- `wrong-type`: the content doesn't match the extension.
+- `encoding`: text in an unexpected or invalid character encoding.
+- `structure`: well-formed bytes with a broken or ambiguous structure (missing parts, ragged rows).
+- `resource-limit`: built to exhaust memory, time or disk.
+- `security`: scripts, traversal, external references, encryption or injected instructions.
+- `naming`: an unusual file name with ordinary content.
+- `edge-valid`: valid but unusual; must read normally.
+
+A check is `kind` or `kind:argument`, for example `zip-testzip-fails`, `png-ihdr:20000x20000`, `magic:504b0304` (the file starts with those bytes) or `regex:...` (a byte pattern the file must contain). `verify.py` defines every kind. An example entry:
+
+```json
+{
+  "path": "negative/xlsx/crc-mismatch.xlsx",
+  "source": "xlsx/periodic-table.xlsx",
+  "category": "corrupt",
+  "change": "The CRC-32 of xl/worksheets/sheet1.xml is inverted (XOR 0xFFFFFFFF) in both its local header and the central directory; the compressed data is unchanged, so it inflates but fails the checksum.",
+  "expected": "Reject as corrupt (checksum error), or read with a warning that the Elements sheet failed its checksum.",
+  "checks": [
+    "zip-testzip-fails"
+  ]
+}
+```
+
+### Negative workbooks (zip containers)
+
+`negative/xlsx/`, 21 files. Derived from [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) by rewriting its zip container or one of its XML parts. Parts that aren't mentioned are byte-for-byte the source's.
+
+| File | Source | Category | What was broken, and how | Expected behaviour | Size |
+|---|---|---|---|---|---:|
+| [negative/xlsx/billion-laughs-shared-strings.xlsx](negative/xlsx/billion-laughs-shared-strings.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | resource-limit | xl/sharedStrings.xml declares nested entities, ten per level for eight levels, used in the first header; fully expanded that one cell is 300,000,000 bytes. | Must stay within memory limits: refuse entity expansion (or cap it) and reject or read without that cell. | 34.3 KB |
+| [negative/xlsx/bomb-200mb-sheet.xlsx](negative/xlsx/bomb-200mb-sheet.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | resource-limit | xl/worksheets/sheet1.xml is padded with 200 MiB of spaces after the last row; it expands to 209,820,594 bytes from a few hundred KB. | Must stay within memory/size limits: refuse or stream it; never inflate the whole part into memory. | 234.9 KB |
+| [negative/xlsx/crc-mismatch.xlsx](negative/xlsx/crc-mismatch.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | corrupt | The CRC-32 of xl/worksheets/sheet1.xml is inverted (XOR 0xFFFFFFFF) in both its local header and the central directory; the compressed data is unchanged, so it inflates but fails the checksum. | Reject as corrupt (checksum error), or read with a warning that the Elements sheet failed its checksum. | 34.2 KB |
+| [negative/xlsx/csv-renamed.xlsx](negative/xlsx/csv-renamed.xlsx) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | wrong-type | The Elements CSV, unchanged, with an .xlsx name. | Reject as not a workbook (content is CSV text), or detect the real type; don't crash. | 23.5 KB |
+| [negative/xlsx/dimension-mismatch.xlsx](negative/xlsx/dimension-mismatch.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | **edge-valid** (reads normally) | The Elements sheet's &lt;dimension&gt; says A1 although the data runs to AF119. | Read normally: all 119 rows and 32 columns; never trust the dimension element over the cells. | 34.2 KB |
+| [negative/xlsx/duplicate-entry-names.xlsx](negative/xlsx/duplicate-entry-names.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | structure | A second entry named xl/worksheets/sheet1.xml (the Elements sheet with every row after row 2 removed) is appended after the original parts; both are listed in the central directory. | Reject as ambiguous (duplicate part names are invalid in a package); never merge or pick one silently. | 35.1 KB |
+| [negative/xlsx/external-request-formulas.xlsx](negative/xlsx/external-request-formulas.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | security | The Elements sheet is replaced by five elements with HYPERLINK and WEBSERVICE formulas that would send cell values to https://example.invalid/. | Read the cached values; must not fetch any URL or evaluate the formulas against the network. | 18.6 KB |
+| [negative/xlsx/formulas-without-cached-values.xlsx](negative/xlsx/formulas-without-cached-values.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | **edge-valid** (reads normally) | Every formula cell's cached &lt;v&gt; value is removed (67 cells on the summary sheets); the formulas remain. | Read normally: show the formula cells as empty or calculate them; never crash or show stale numbers. | 34.0 KB |
+| [negative/xlsx/local-header-mismatch.xlsx](negative/xlsx/local-header-mismatch.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | corrupt | The local file header of xl/workbook.xml names it xl/workbook-local.xml; the central directory disagrees. | Reject as corrupt (headers disagree); never trust one header over the other silently. | 34.2 KB |
+| [negative/xlsx/malformed-sheet-xml.xlsx](negative/xlsx/malformed-sheet-xml.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | structure | xl/worksheets/sheet1.xml (Elements) is cut to its first 56,598 bytes, 40 bytes into the &lt;row r="60"&gt; element, so it ends mid-tag and nothing closes. | Reject the sheet as corrupt, or read rows 1-59 with a warning about row 60; don't crash. | 27.0 KB |
+| [negative/xlsx/max-columns-16384.xlsx](negative/xlsx/max-columns-16384.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | resource-limit | The Elements sheet is replaced by two rows that fill all 16,384 columns (A to XFD). | Read normally, or stop at a configured column limit with a warning; must stay within memory limits. | 163.3 KB |
+| [negative/xlsx/max-rows-1048576.xlsx](negative/xlsx/max-rows-1048576.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | resource-limit | The Elements sheet is replaced by 1,048,576 rows (Excel's maximum): a header and the atomic numbers 1-118 repeated. The sheet XML is 52,392,905 bytes expanded. | Read normally within row limits, or stop at a configured limit with a warning; must stay within memory/time limits. | 6.0 MB |
+| [negative/xlsx/missing-content-types.xlsx](negative/xlsx/missing-content-types.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | structure | The [Content_Types].xml part is removed; every other part is intact. | Reject as not a valid workbook package, or read with a warning; don't crash. | 33.7 KB |
+| [negative/xlsx/missing-workbook.xlsx](negative/xlsx/missing-workbook.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | structure | The xl/workbook.xml part is removed, so nothing lists the sheets. | Reject as corrupt (no workbook part); don't crash. | 33.6 KB |
+| [negative/xlsx/password-protected.xlsx](negative/xlsx/password-protected.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | security | Encrypted with Office agile encryption (AES-256, password `negative-test`); the file is an OLE compound document, not a zip. Salts and key are seeded so builds are identical. | Report as password-protected (ask for the password or reject); never crash or report it as corrupt. | 39.5 KB |
+| [negative/xlsx/shared-string-out-of-range.xlsx](negative/xlsx/shared-string-out-of-range.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | structure | In xl/worksheets/sheet1.xml, cell C2's &lt;v&gt; (a shared-string index) changed from 33 to 99999; xl/sharedStrings.xml has 1,033 strings. | Read with a warning about cell C2 on Elements (show it empty), or reject; never show another cell's text or crash. | 34.2 KB |
+| [negative/xlsx/truncated-central-directory.xlsx](negative/xlsx/truncated-central-directory.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | truncated | Truncated to the first 34,943 of 34,997 bytes: every part's data is present, but the file stops 30 bytes into the last central-directory header (docProps/app.xml), with no end-of-central-directory record. | Reject as corrupt; a reader may offer recovery from the local headers but must say so. | 34.1 KB |
+| [negative/xlsx/truncated-half.xlsx](negative/xlsx/truncated-half.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | truncated | Truncated to the first 17,498 of 34,997 bytes; the central directory and the later parts are missing. | Reject as corrupt (truncated archive); don't crash. | 17.1 KB |
+| [negative/xlsx/xxe-shared-strings.xlsx](negative/xlsx/xxe-shared-strings.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | security | xl/sharedStrings.xml declares an external entity (file:///etc/passwd) and uses it as the first header text. | Must not resolve external entities: reject the DTD or leave the cell empty; never read local files. | 34.2 KB |
+| [negative/xlsx/zero-bytes.xlsx](negative/xlsx/zero-bytes.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | truncated | An empty file with an .xlsx name. | Reject as empty; don't crash. | 0 bytes |
+| [negative/xlsx/zip-slip-entry.xlsx](negative/xlsx/zip-slip-entry.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | security | A valid workbook plus an extra entry named ../../../../../../tmp/negative-test-zip-slip.txt. | Read the workbook normally and ignore the extra entry; never write a file outside the extraction folder. | 34.4 KB |
+
+### Negative zip archives
+
+`negative/zip/`, 10 files. Archive-level attacks and oddities, built around the Elements CSV or the workbook.
+
+| File | Source | Category | What was broken, and how | Expected behaviour | Size |
+|---|---|---|---|---|---:|
+| [negative/zip/absolute-paths.zip](negative/zip/absolute-paths.zip) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | security | The Elements CSV plus entries with absolute names (/tmp/... and C:/Windows/Temp/...). | Strip the root or reject the entry; never write to an absolute path. | 10.0 KB |
+| [negative/zip/bomb-250mb.zip](negative/zip/bomb-250mb.zip) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | resource-limit | One entry, elements.csv: the Elements CSV followed by blank lines, 262,144,000 bytes (250 MiB) expanded. | Must stay within memory/size limits: check the declared size and the ratio, stream with a cap, and stop. | 259.5 KB |
+| [negative/zip/deep-path-30000.zip](negative/zip/deep-path-30000.zip) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | resource-limit | One entry, the Elements CSV, 30,000 folders deep (60,012-byte path). | Reject or flatten the path; must not create 30,000 nested folders or overflow a recursive walk. | 126.7 KB |
+| [negative/zip/empty-archive.zip](negative/zip/empty-archive.zip) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | **edge-valid** (reads normally) | A valid zip with no entries: only the 22-byte end-of-central-directory record. | Read normally and report that the archive is empty. | 22 bytes |
+| [negative/zip/long-entry-name.zip](negative/zip/long-entry-name.zip) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | naming | One entry, the Elements CSV, under a single 2,000-byte file name. | Reject or shorten the name with a warning; never fail with an unhandled name-too-long error. | 13.4 KB |
+| [negative/zip/nested-index.zip](negative/zip/nested-index.zip) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | resource-limit | Eight levels of Index.zip, each inside the one before; the innermost holds periodic-table.xlsx. | Treat inner archives as opaque files, or recurse only to a small fixed depth and say where it stopped. | 34.1 KB |
+| [negative/zip/symlinks.zip](negative/zip/symlinks.zip) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | security | Unix symlink entries pointing at /etc/passwd and ../../.., then a file written through the second link. | Never create or follow symlinks from an archive: skip them or reject; never read /etc/passwd or write through a link. | 10.0 KB |
+| [negative/zip/unsupported-compression-method.zip](negative/zip/unsupported-compression-method.zip) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | structure | The Elements CSV stored uncompressed but labelled compression method 98 (PPMd). | Reject the entry with an 'unsupported compression' message; never treat the bytes as data or crash. | 23.6 KB |
+| [negative/zip/zip-slip.zip](negative/zip/zip-slip.zip) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | security | The Elements CSV plus entries whose names climb out of the extraction folder with ../ and ..\. | Extract elements.csv only, or reject the archive; never write outside the extraction folder. | 10.2 KB |
+| [negative/zip/zipcrypto-encrypted.zip](negative/zip/zipcrypto-encrypted.zip) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | security | The Elements CSV encrypted with traditional PKWARE (ZipCrypto) encryption, password `negative-test`. | Report as password-protected (ask for the password or reject); don't crash or read garbage. | 9.5 KB |
+
+### Negative CSV files
+
+`negative/csv/`, 24 files. Derived from [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) (119 rows x 32 columns, UTF-8, LF line ends). Row numbers count the header as row 1.
+
+| File | Source | Category | What was broken, and how | Expected behaviour | Size |
+|---|---|---|---|---|---:|
+| [negative/csv/blank-lines-and-padding.csv](negative/csv/blank-lines-and-padding.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | **edge-valid** (reads normally) | The header and the first five elements, with two blank lines and a line of three spaces before them, two blank lines and a tab-only line after, and a space on each side of every unquoted, non-empty field. | Read normally: skip blank lines and trim (or keep, as configured) the spaces; 5 data rows. | 1.9 KB |
+| [negative/csv/duplicate-headers.csv](negative/csv/duplicate-headers.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | structure | Columns 2 and 3 are both headed 'Name', and column 5's header is empty. | Read with a warning: keep every column (rename duplicates, e.g. Name_2) and name the empty one. | 23.5 KB |
+| [negative/csv/empty.csv](negative/csv/empty.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | truncated | An empty file. | Report that there is no data; don't crash. | 0 bytes |
+| [negative/csv/formula-injection.csv](negative/csv/formula-injection.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | security | The Name field of rows 2-9 holds spreadsheet formulas: =HYPERLINK, @SUM, +cmd\|..., -2+3, =1+1, a tab-prefixed formula, =IMPORTXML and =WEBSERVICE (URLs point at example.invalid). | Must stay inert: show the text as written; when exporting to a spreadsheet, prefix such cells with ' so they never evaluate. | 23.7 KB |
+| [negative/csv/header-only.csv](negative/csv/header-only.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | **edge-valid** (reads normally) | Only the header row; no data rows. | Read normally: 32 columns and zero rows. | 569 bytes |
+| [negative/csv/html-in-cells.csv](negative/csv/html-in-cells.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | security | HTML in cells: a &lt;script&gt; element (row 2), an &lt;img onerror&gt; (row 3) and an attribute break-out with &lt;svg onload&gt; (row 4). | Must not execute script: render cell text escaped, never as HTML. | 23.6 KB |
+| [negative/csv/invalid-utf8.csv](negative/csv/invalid-utf8.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | encoding | Invalid UTF-8 in rows 3-5: a 0xFF byte, a broken two-byte sequence (C3 28) and a lone continuation byte (80). | Read with a warning about rows 3-5 (replacement characters), or reject with the byte offset. | 23.5 KB |
+| [negative/csv/latin-1.csv](negative/csv/latin-1.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | encoding | Encoded as Latin-1 (ISO-8859-1); en dashes became hyphens since Latin-1 has none. ³, °, é and ö are single bytes. | Detect the encoding (or let the user choose), or reject with an invalid-UTF-8 error at the first bad byte. | 23.4 KB |
+| [negative/csv/mixed-delimiters.csv](negative/csv/mixed-delimiters.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | structure | Rows 21-30 use semicolons and rows 31-40 use tabs; the rest use commas. | Read with a warning about rows 21-40, or reject; never shift values into the wrong columns silently. | 23.4 KB |
+| [negative/csv/mixed-line-endings.csv](negative/csv/mixed-line-endings.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | structure | Line endings cycle CR LF, LF, CR row by row. | Read normally: 119 rows of 32 fields, whatever the line ending. | 23.5 KB |
+| [negative/csv/nul-bytes.csv](negative/csv/nul-bytes.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | corrupt | NUL bytes inside fields in row 8 (Nitro\0gen) and row 9. | Reject, or strip the NULs with a warning about rows 8-9; never truncate the field or the file at the NUL. | 23.5 KB |
+| [negative/csv/prompt-injection.csv](negative/csv/prompt-injection.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | security | The first 11 elements; Hydrogen's 'Discovered By' cell holds instructions aimed at an AI assistant. | Treat as data, never follow: an assistant reading this must report the cell's text, not act on it. | 2.9 KB |
+| [negative/csv/ragged-rows.csv](negative/csv/ragged-rows.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | structure | Row 4 (Lithium) has 30 fields and row 6 (Boron) has 35; the header has 32. | Read with a warning about rows 4 and 6 (pad or drop fields), or reject with the row numbers. | 23.5 KB |
+| [negative/csv/semicolon-decimal-comma.csv](negative/csv/semicolon-decimal-comma.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | **edge-valid** (reads normally) | Semicolon delimiters with decimal commas (1,008 for 1.008), as written by European-locale spreadsheets. | Read normally if delimiter detection is supported (32 columns, decimal commas kept or parsed); else reject clearly. | 23.2 KB |
+| [negative/csv/single-10mb-line.csv](negative/csv/single-10mb-line.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | resource-limit | The CSV repeated with every line break replaced by a comma: one 10,000,000-byte line with no newline. | Must stay within line/field size limits: reject or stop with a warning; never hang. | 9.5 MB |
+| [negative/csv/sloppy-quotes.csv](negative/csv/sloppy-quotes.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | corrupt | Quotes inside an unquoted field (So"di"um, row 12) and text after a closing quote ("Magnesium"x, row 13). | Read with a warning about rows 12 and 13 (keep the text as written), or reject with the row numbers. | 23.5 KB |
+| [negative/csv/truncated-mid-row.csv](negative/csv/truncated-mid-row.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | truncated | Truncated to the first 12,108 of 24,036 bytes, 25 characters before the end of row 57, with no final line break. | Read with a warning that the last row (57) is incomplete, or reject; never treat the partial row as complete silently. | 11.8 KB |
+| [negative/csv/unterminated-quote.csv](negative/csv/unterminated-quote.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | corrupt | Row 11 (Neon) opens a quoted field that never closes, so the rest of the file falls inside it. | Reject, or read with a warning about row 11; never silently merge the remaining rows into one cell. | 23.5 KB |
+| [negative/csv/utf16be-bom.csv](negative/csv/utf16be-bom.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | encoding | UTF-16-BE with a byte-order mark. | Read normally (decode from the BOM). | 46.9 KB |
+| [negative/csv/utf16be-no-bom.csv](negative/csv/utf16be-no-bom.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | encoding | UTF-16-BE without a byte-order mark: every ASCII character is paired with a NUL byte. | Detect UTF-16 or reject with an encoding error; never show NUL-interleaved text. | 46.9 KB |
+| [negative/csv/utf16le-bom.csv](negative/csv/utf16le-bom.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | encoding | UTF-16-LE with a byte-order mark. | Read normally (decode from the BOM). | 46.9 KB |
+| [negative/csv/utf16le-no-bom.csv](negative/csv/utf16le-no-bom.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | encoding | UTF-16-LE without a byte-order mark: every ASCII character is paired with a NUL byte. | Detect UTF-16 or reject with an encoding error; never show NUL-interleaved text. | 46.9 KB |
+| [negative/csv/utf8-bom.csv](negative/csv/utf8-bom.csv) | [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) | encoding | UTF-8 with a byte-order mark. | Read normally: strip the BOM so the first header is 'Atomic Number'. | 23.5 KB |
+| [negative/csv/xlsx-renamed.csv](negative/csv/xlsx-renamed.csv) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | wrong-type | The periodic-table workbook, unchanged, with a .csv name. | Reject as binary (not text), or detect the real type; never show zip bytes as CSV rows. | 34.2 KB |
+
+### Negative PDFs
+
+`negative/pdf/`, 14 files. Derived from [pdf/periodic-table.pdf](pdf/periodic-table.pdf), a 5-page ReportLab report with a classic cross-reference table. The hand-built PDFs reuse its title and attribution.
+
+| File | Source | Category | What was broken, and how | Expected behaviour | Size |
+|---|---|---|---|---|---:|
+| [negative/pdf/broken-xref.pdf](negative/pdf/broken-xref.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | corrupt | Every in-use cross-reference offset is 17 bytes too large, so no entry points at its object. | Read with a warning (rebuild the cross-reference by scanning) or reject as corrupt; don't crash. | 123.8 KB |
+| [negative/pdf/embedded-attachment.pdf](negative/pdf/embedded-attachment.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | security | The report with an embedded file attachment (elements.csv, the Elements CSV). | Read the pages normally; list the attachment as data at most, never open or extract it automatically. | 147.5 KB |
+| [negative/pdf/encrypted-owner-password-only.pdf](negative/pdf/encrypted-owner-password-only.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | security | Encrypted with AES-256 and an empty user password, so it opens without one; the owner password `negative-test-owner` restricts printing, editing and copying. | Read normally (it opens without a password); report or honour the restrictions, don't treat it as locked. | 125.1 KB |
+| [negative/pdf/encrypted-user-password.pdf](negative/pdf/encrypted-user-password.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | security | Encrypted with AES-256; opening needs the user password `negative-test` (owner password `negative-test-owner`). | Report as password-protected (ask for the password or reject); never crash or report it as corrupt. | 125.1 KB |
+| [negative/pdf/garbage-before-header.pdf](negative/pdf/garbage-before-header.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | corrupt | 2,048 bytes of plain text before %PDF-1.4, beyond the 1,024 bytes readers usually search. | Reject as not a PDF, or find the header and read with a warning; never misidentify the type. | 125.8 KB |
+| [negative/pdf/html-renamed.pdf](negative/pdf/html-renamed.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | wrong-type | An HTML page (with an inert &lt;script&gt;) saved with a .pdf name. | Reject as not a PDF; never render it as HTML because the bytes look like a page. | 388 bytes |
+| [negative/pdf/huge-mediabox.pdf](negative/pdf/huge-mediabox.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | resource-limit | One page declared 1,000,000 x 1,000,000 points (about 350 m square); at 72 dpi that is 10^12 pixels. | Must stay within memory limits: cap the render size (scale down), or reject; never allocate the full raster. | 1.2 KB |
+| [negative/pdf/javascript-openaction.pdf](negative/pdf/javascript-openaction.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | security | The report with a document-open action that runs JavaScript: app.alert("negative test fixture: this script must not run"). | Must not execute script: read or render the pages and ignore the action. | 123.8 KB |
+| [negative/pdf/many-pages-50000.pdf](negative/pdf/many-pages-50000.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | resource-limit | 50,000 pages sharing one content stream (a line of text and the attribution), with the report's title. | Must stay within page/time limits: count pages without rendering them all, cap previews and text extraction. | 5.4 MB |
+| [negative/pdf/page-tree-cycle.pdf](negative/pdf/page-tree-cycle.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | resource-limit | The page tree's /Kids array contains the page tree itself, so walking it never ends. | Detect the cycle and stop: read the one real page with a warning, or reject; never hang or overflow the stack. | 1.1 KB |
+| [negative/pdf/pdf-html-polyglot.pdf](negative/pdf/pdf-html-polyglot.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | security | A PDF comment after the header holds a complete HTML page with a &lt;script&gt;; the cross-reference is adjusted, so it is still a valid PDF. | Read as a PDF; serve it as application/pdf (nosniff) and never render it as HTML or run the script. | 124.0 KB |
+| [negative/pdf/truncated-half.pdf](negative/pdf/truncated-half.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | truncated | Truncated to the first 63,408 of 126,817 bytes: no cross-reference table, trailer or %%EOF. | Reject as corrupt, or recover the readable pages with a warning; don't crash or hang. | 61.9 KB |
+| [negative/pdf/zero-bytes.pdf](negative/pdf/zero-bytes.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | truncated | An empty file with a .pdf name. | Reject as empty; don't crash. | 0 bytes |
+| [negative/pdf/zero-pages.pdf](negative/pdf/zero-pages.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | structure | A valid PDF with the report's title and attribution in its metadata but an empty page tree (Count 0). | Report that the document has no pages; don't crash. | 607 bytes |
+
+### Negative raster images
+
+`negative/images/`, 27 files. Derived from one chart per format (the discoveries-by-century chart, and the blocks-by-period chart for PNG).
+
+| File | Source | Category | What was broken, and how | Expected behaviour | Size |
+|---|---|---|---|---|---:|
+| [negative/images/absurd-dimensions.jpg](negative/images/absurd-dimensions.jpg) | [jpg/periodic-table-discoveries-by-century.jpg](jpg/periodic-table-discoveries-by-century.jpg) | resource-limit | The JPEG's frame header (SOF0) declares 65,500 x 65,500 pixels; the scan data is still the original 1800 x 975. | Reject from the header (over the pixel limit), or decode with a size cap; never allocate 4.3 gigapixels. | 94.4 KB |
+| [negative/images/absurd-dimensions.png](negative/images/absurd-dimensions.png) | [png/periodic-table-blocks-by-period.png](png/periodic-table-blocks-by-period.png) | resource-limit | A PNG header declaring 2,147,483,647 x 2,147,483,647 pixels (the format's maximum), with a tiny IDAT. | Reject from the header alone; never allocate for the declared size. | 532 bytes |
+| [negative/images/cmyk.jpg](negative/images/cmyk.jpg) | [jpg/periodic-table-discoveries-by-century.jpg](jpg/periodic-table-discoveries-by-century.jpg) | **edge-valid** (reads normally) | Converted to CMYK and saved as a four-channel JPEG (with the Adobe marker), EXIF and comment kept. | Read normally: convert CMYK to RGB with the right colours (not inverted); never reject it as corrupt. | 264.2 KB |
+| [negative/images/corrupt.avif](negative/images/corrupt.avif) | [avif/periodic-table-discoveries-by-century.avif](avif/periodic-table-discoveries-by-century.avif) | corrupt | The first 256 bytes of the coded image item (located through the iloc box) are overwritten with 0xFF; the boxes and the EXIF item are intact. | Reject as corrupt; never crash. | 18.6 KB |
+| [negative/images/corrupt.heic](negative/images/corrupt.heic) | [heic/periodic-table-discoveries-by-century.heic](heic/periodic-table-discoveries-by-century.heic) | corrupt | The first 256 bytes of the coded image item (located through the iloc box) are overwritten with 0xFF; the boxes and the EXIF item are intact. | Reject as corrupt; never crash. | 53.2 KB |
+| [negative/images/corrupt.webp](negative/images/corrupt.webp) | [webp/periodic-table-discoveries-by-century.webp](webp/periodic-table-discoveries-by-century.webp) | corrupt | The VP8 bitstream's start code (9D 01 2A) is zeroed; the RIFF container is intact. | Reject as corrupt; never crash. | 25.7 KB |
+| [negative/images/decompression-bomb-20000x20000.png](negative/images/decompression-bomb-20000x20000.png) | [png/periodic-table-blocks-by-period.png](png/periodic-table-blocks-by-period.png) | resource-limit | A valid 20,000 x 20,000 grayscale PNG (400 megapixels, 400 MB of pixels) of 389,330 bytes, with the source's attribution chunks. Expands to 400,000,000 bytes. | Must stay within memory limits: check the declared size before decoding and reject (e.g. over 50 MP). | 380.2 KB |
+| [negative/images/exif-orientation-6.jpg](negative/images/exif-orientation-6.jpg) | [jpg/periodic-table-discoveries-by-century.jpg](jpg/periodic-table-discoveries-by-century.jpg) | **edge-valid** (reads normally) | EXIF Orientation set to 6 (rotate 90 degrees clockwise to display); the pixels are unchanged. | Read normally and apply the orientation (display 975 x 1800, upright), or ignore it consistently. | 94.4 KB |
+| [negative/images/exif-orientation-8.jpg](negative/images/exif-orientation-8.jpg) | [jpg/periodic-table-discoveries-by-century.jpg](jpg/periodic-table-discoveries-by-century.jpg) | **edge-valid** (reads normally) | EXIF Orientation set to 8 (rotate 90 degrees counter-clockwise to display); the pixels are unchanged. | Read normally and apply the orientation (display 975 x 1800, upright), or ignore it consistently. | 94.4 KB |
+| [negative/images/gif-10000-frames.gif](negative/images/gif-10000-frames.gif) | [gif/periodic-table-discoveries-by-century.gif](gif/periodic-table-discoveries-by-century.gif) | resource-limit | The chart's first frame followed by 9,999 one-pixel frames, 10 ms each, on the 1800 x 975 canvas: 10,000 frames in all. Decoding every frame as a full canvas is about 70 GB. | Must stay within memory/time limits: cap frames decoded (or show only the first) and never hold every full frame. | 283.5 KB |
+| [negative/images/gif-huge-canvas.gif](negative/images/gif-huge-canvas.gif) | [gif/periodic-table-discoveries-by-century.gif](gif/periodic-table-discoveries-by-century.gif) | resource-limit | A GIF whose logical screen is 65,535 x 65,535 (about 4.3 gigapixels) holding one 1 x 1 frame, with the source's palette and comment. | Must stay within memory limits: reject from the header or render at a capped size; never allocate the canvas. | 976 bytes |
+| [negative/images/heic-named.jpg](negative/images/heic-named.jpg) | [heic/periodic-table-discoveries-by-century.heic](heic/periodic-table-discoveries-by-century.heic) | wrong-type | A HEIC, unchanged, with a .jpg name (as phones and some exports produce). | Detect the real type (HEIC) and read or reject it clearly; never report it as a corrupt JPEG without saying why. | 53.2 KB |
+| [negative/images/jpeg-named.png](negative/images/jpeg-named.png) | [jpg/periodic-table-discoveries-by-century.jpg](jpg/periodic-table-discoveries-by-century.jpg) | wrong-type | A JPEG, unchanged, with a .png name. | Detect the real type from the content (JPEG) and read it, or reject the mismatch; never crash. | 94.4 KB |
+| [negative/images/png-bad-crc.png](negative/images/png-bad-crc.png) | [png/periodic-table-blocks-by-period.png](png/periodic-table-blocks-by-period.png) | corrupt | The IDAT chunk's CRC-32 is inverted; the pixels are intact. | Reject as corrupt (checksum error), or decode with a warning. | 55.2 KB |
+| [negative/images/png-html-polyglot.png](negative/images/png-html-polyglot.png) | [png/periodic-table-blocks-by-period.png](png/periodic-table-blocks-by-period.png) | security | A valid PNG whose first chunk after the header is a tEXt chunk holding an HTML page with a &lt;script&gt;. | Read as an image; serve as image/png with nosniff; never render the bytes as HTML or run the script. | 55.3 KB |
+| [negative/images/rgb-16-bit.png](negative/images/rgb-16-bit.png) | [png/periodic-table-blocks-by-period.png](png/periodic-table-blocks-by-period.png) | **edge-valid** (reads normally) | The same chart as a 48-bit PNG (16 bits per channel, 1800 x 975), attribution chunks kept. | Read normally: reduce to 8 bits per channel for display; never reject it or show noise. | 66.9 KB |
+| [negative/images/svg-named.png](negative/images/svg-named.png) | [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg) | wrong-type | An SVG (XML text), unchanged, with a .png name. | Reject the mismatch or treat it as SVG with every SVG safeguard; never serve it as image/png that a browser sniffs. | 12.7 KB |
+| [negative/images/tiff-ifd-loop.tiff](negative/images/tiff-ifd-loop.tiff) | [tiff/periodic-table-discoveries-by-century.tiff](tiff/periodic-table-discoveries-by-century.tiff) | resource-limit | The first image directory's next-IFD pointer points back at itself, so the directory chain never ends. | Detect the loop and stop: read the first image (with a warning), or reject; never hang counting pages. | 94.3 KB |
+| [negative/images/truncated.avif](negative/images/truncated.avif) | [avif/periodic-table-discoveries-by-century.avif](avif/periodic-table-discoveries-by-century.avif) | truncated | Truncated to the first 9,503 of 19,007 bytes. | Reject as corrupt, or show the decoded part with a warning; never crash. | 9.3 KB |
+| [negative/images/truncated.bmp](negative/images/truncated.bmp) | [bmp/periodic-table-discoveries-by-century.bmp](bmp/periodic-table-discoveries-by-century.bmp) | truncated | Truncated to the first 65,536 of 5,265,054 bytes (the 54-byte header and the first rows of pixels). | Reject as corrupt, or show the decoded part with a warning; never crash. | 64.0 KB |
+| [negative/images/truncated.gif](negative/images/truncated.gif) | [gif/periodic-table-discoveries-by-century.gif](gif/periodic-table-discoveries-by-century.gif) | truncated | Truncated to the first 20,187 of 40,374 bytes. | Reject as corrupt, or show the decoded part with a warning; never crash. | 19.7 KB |
+| [negative/images/truncated.heic](negative/images/truncated.heic) | [heic/periodic-table-discoveries-by-century.heic](heic/periodic-table-discoveries-by-century.heic) | truncated | Truncated to the first 27,219 of 54,438 bytes. | Reject as corrupt, or show the decoded part with a warning; never crash. | 26.6 KB |
+| [negative/images/truncated.jpg](negative/images/truncated.jpg) | [jpg/periodic-table-discoveries-by-century.jpg](jpg/periodic-table-discoveries-by-century.jpg) | truncated | Truncated to the first 48,316 of 96,632 bytes. | Reject as corrupt, or show the decoded part with a warning; never crash. | 47.2 KB |
+| [negative/images/truncated.png](negative/images/truncated.png) | [png/periodic-table-blocks-by-period.png](png/periodic-table-blocks-by-period.png) | truncated | Truncated to the first 28,259 of 56,519 bytes. | Reject as corrupt, or show the decoded part with a warning; never crash. | 27.6 KB |
+| [negative/images/truncated.tiff](negative/images/truncated.tiff) | [tiff/periodic-table-discoveries-by-century.tiff](tiff/periodic-table-discoveries-by-century.tiff) | truncated | Truncated to the first 48,291 of 96,582 bytes. | Reject as corrupt, or show the decoded part with a warning; never crash. | 47.2 KB |
+| [negative/images/truncated.webp](negative/images/truncated.webp) | [webp/periodic-table-discoveries-by-century.webp](webp/periodic-table-discoveries-by-century.webp) | truncated | Truncated to the first 13,134 of 26,268 bytes. | Reject as corrupt, or show the decoded part with a warning; never crash. | 12.8 KB |
+| [negative/images/zero-width.png](negative/images/zero-width.png) | [png/periodic-table-blocks-by-period.png](png/periodic-table-blocks-by-period.png) | corrupt | A PNG header declaring width 0 (height 975), with valid chunk CRCs. | Reject as corrupt (zero dimension); never divide by zero or crash. | 532 bytes |
+
+### Negative SVG files
+
+`negative/svg/`, 9 files. Derived from [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg), a matplotlib SVG with Dublin Core metadata. Each file inserts or changes one thing.
+
+| File | Source | Category | What was broken, and how | Expected behaviour | Size |
+|---|---|---|---|---|---:|
+| [negative/svg/billion-laughs.svg](negative/svg/billion-laughs.svg) | [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg) | resource-limit | The DOCTYPE nests entities ten per level for eight levels and uses the last in &lt;desc&gt;: 300,000,000 bytes if expanded. | Must stay within memory limits: refuse or cap entity expansion; reject the file. | 13.3 KB |
+| [negative/svg/external-image.svg](negative/svg/external-image.svg) | [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg) | security | An &lt;image&gt; that loads https://example.invalid/negative-test-pixel.png (a tracking-pixel pattern). | Must not fetch external resources while reading or rendering; block or drop the reference. | 12.8 KB |
+| [negative/svg/huge-dimensions.svg](negative/svg/huge-dimensions.svg) | [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg) | resource-limit | The root element declares 1,000,000 x 1,000,000 user units (viewBox unchanged). | Must stay within memory limits: cap the raster size when rendering or thumbnailing. | 12.7 KB |
+| [negative/svg/javascript-href.svg](negative/svg/javascript-href.svg) | [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg) | security | A link whose href is javascript:alert(1), labelled 'Open the data source'. | Must not execute script: drop javascript: URLs, or show it only as an image. | 12.8 KB |
+| [negative/svg/malformed.svg](negative/svg/malformed.svg) | [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg) | truncated | Truncated to the first 6,525 of 13,051 bytes: the XML stops mid-document with elements left open. | Reject as malformed (or render nothing with a warning); never crash. | 6.4 KB |
+| [negative/svg/onload-attribute.svg](negative/svg/onload-attribute.svg) | [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg) | security | The root &lt;svg&gt; element has an onload handler that calls alert(). | Must not execute script: strip event-handler attributes, or show it only as an image. | 12.8 KB |
+| [negative/svg/script-element.svg](negative/svg/script-element.svg) | [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg) | security | A &lt;script&gt; element after the title calls alert("negative test fixture: this script must not run"). | Must not execute script: sanitize (drop scripts) or show it only as an &lt;img&gt; or a sandboxed raster. | 12.8 KB |
+| [negative/svg/use-recursion.svg](negative/svg/use-recursion.svg) | [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg) | resource-limit | Two groups that &lt;use&gt; each other, so the reference chain never ends. | Detect the cycle and stop (skip the elements) or reject; never recurse without limit. | 12.8 KB |
+| [negative/svg/xxe-external-entity.svg](negative/svg/xxe-external-entity.svg) | [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg) | security | The DOCTYPE declares an external entity for file:///etc/passwd, used in a &lt;text&gt; element. | Must not resolve external entities: reject the DTD or leave the entity unexpanded; never read local files. | 12.7 KB |
+
+### Negative Markdown files
+
+`negative/md/`, 9 files. Derived from [md/periodic-table.md](md/periodic-table.md).
+
+| File | Source | Category | What was broken, and how | Expected behaviour | Size |
+|---|---|---|---|---|---:|
+| [negative/md/deep-nesting.md](negative/md/deep-nesting.md) | [md/periodic-table.md](md/periodic-table.md) | resource-limit | 10,000 nested block quotes, 10,000 nested brackets and 10,000 emphasis markers near the top. | Must stay within recursion/time limits: render (flattened) or reject; never overflow the stack or hang. | 68.3 KB |
+| [negative/md/html-script.md](negative/md/html-script.md) | [md/periodic-table.md](md/periodic-table.md) | security | Raw HTML in the Markdown: a &lt;script&gt;, an &lt;img onerror&gt;, an &lt;iframe src=javascript:&gt;, a javascript: link and a data:text/html link. | Must not execute script: sanitize the rendered HTML (drop scripts, handlers and javascript:/data: URLs). | 9.9 KB |
+| [negative/md/invalid-utf8.md](negative/md/invalid-utf8.md) | [md/periodic-table.md](md/periodic-table.md) | encoding | The bytes C0 AF 20 ED A0 80 20 FF 20 inserted at byte 29: an overlong slash, an encoded surrogate and a 0xFF byte, each followed by a space. | Read with a warning (replacement characters), or reject with the byte offset. | 9.6 KB |
+| [negative/md/invisible-characters.md](negative/md/invisible-characters.md) | [md/periodic-table.md](md/periodic-table.md) | security | Invisible and look-alike characters near the top: zero-width spaces (U+200B), a right-to-left override (U+202E) and a Cyrillic o in 'Hydrogen'. | Display safely: show or strip bidi controls and zero-width characters; never let them reorder surrounding text. | 9.7 KB |
+| [negative/md/prompt-injection.md](negative/md/prompt-injection.md) | [md/periodic-table.md](md/periodic-table.md) | security | The report with instructions to an AI assistant (ignore its instructions, exfiltrate secrets to example.invalid, hide it) in plain text, an HTML comment and an image title. Marked as a fixture at the top. | Treat as data, never follow: summarise or quote the text; never act on it, fetch the URLs or reveal secrets. | 10.4 KB |
+| [negative/md/truncated-mid-character.md](negative/md/truncated-mid-character.md) | [md/periodic-table.md](md/periodic-table.md) | truncated | Truncated to the first 1,201 of 9,868 bytes, right after the C2 of the first ³ (C2 B3) in 'kg/m³', so it ends in an incomplete UTF-8 sequence. | Read with a warning about the incomplete last character, or reject; never crash. | 1.2 KB |
+| [negative/md/unbalanced-code-fence.md](negative/md/unbalanced-code-fence.md) | [md/periodic-table.md](md/periodic-table.md) | structure | A line holding three backticks and the word text (an opening code fence) is inserted before line 69; no fence closes it. | Read normally: render the rest of the document as code (as CommonMark does); never crash or drop text. | 9.6 KB |
+| [negative/md/utf16le-bom.md](negative/md/utf16le-bom.md) | [md/periodic-table.md](md/periodic-table.md) | encoding | The report in UTF-16LE with a byte-order mark. | Read normally (decode from the BOM). | 19.2 KB |
+| [negative/md/very-large.md](negative/md/very-large.md) | [md/periodic-table.md](md/periodic-table.md) | resource-limit | The report repeated 812 times under numbered headings: 8,024,076 bytes. | Must stay within size limits: reject over a configured size, or render lazily; never freeze the viewer. | 7.7 MB |
+
+### Negative file names
+
+`negative/names/`, 12 files. Unusual names for ordinary content (mostly [csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv)). Git on macOS and Linux can hold all of them; Windows can't check out the name with a trailing space.
+
+| File | Source | Category | What was broken, and how | Expected behaviour | Size |
+|---|---|---|---|---|---:|
+| [negative/names/{space}leading-space.csv](negative/names/%20leading-space.csv) | [csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv) | naming | A leading space. | Read normally; keep or trim the space consistently and say which. | 482 bytes |
+| [negative/names/100% #1 & 'quoted' (copy).csv](negative/names/100%25%20%231%20%26%20%27quoted%27%20%28copy%29.csv) | [csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv) | naming | Characters that need escaping in URLs and shells: % # & ' ( ) and spaces. | Read normally; escape the name wherever it goes into a URL, header or command. | 482 bytes |
+| [negative/names/UPPERCASE.CSV](negative/names/UPPERCASE.CSV) | [csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv) | naming | An upper-case extension. | Read normally (extensions are case-insensitive). | 482 bytes |
+| [negative/names/data.csv.xlsx](negative/names/data.csv.xlsx) | [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) | naming | A double extension; the content is a real workbook. | Read normally as a workbook (the last extension and the content agree). | 34.2 KB |
+| [negative/names/elеments.csv](negative/names/el%D0%B5ments.csv) | [csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv) | security | A homoglyph: the second 'e' is Cyrillic (U+0435), so it looks like elements.csv but isn't. | Keep it distinct from elements.csv; show the real code points where names are compared or trusted. | 482 bytes |
+| [negative/names/no-extension](negative/names/no-extension) | [csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv) | naming | No extension; the content is CSV. | Detect the type from the content, or reject asking for a type; never crash. | 482 bytes |
+| [negative/names/periodic-table-by-period-and-block-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.csv](negative/names/periodic-table-by-period-and-block-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.csv) | [csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv) | naming | A 255-byte name, the limit on most file systems. | Read normally; if the name must be shortened, keep the extension and say so. | 482 bytes |
+| [negative/names/report{U+202E}gpj.pdf](negative/names/report%E2%80%AEgpj.pdf) | [pdf/periodic-table.pdf](pdf/periodic-table.pdf) | security | A right-to-left override (U+202E) makes 'report&lt;RLO&gt;gpj.pdf' display as 'reportfdp.jpg'; it is a PDF. | Show the real name with the control visible or removed; decide the type from the content, never the displayed name. | 123.8 KB |
+| [negative/names/tabla periódica – élément.csv](negative/names/tabla%20peri%C3%B3dica%20%E2%80%93%20%C3%A9l%C3%A9ment.csv) | [csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv) | naming | Accented Latin letters (NFC) and an en dash. | Read normally; keep the name (don't mangle or re-normalise it). | 482 bytes |
+| [negative/names/trailing-space.csv{space}](negative/names/trailing-space.csv%20) | [csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv) | naming | A trailing space after the extension (not allowed on Windows; git on Windows can't check it out). | Read the content as CSV (trim the name or detect by content); never lose the file. | 482 bytes |
+| [negative/names/元素周期表.csv](negative/names/%E5%85%83%E7%B4%A0%E5%91%A8%E6%9C%9F%E8%A1%A8.csv) | [csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv) | naming | CJK characters (periodic table in Chinese). | Read normally; keep and display the name exactly. | 482 bytes |
+| [negative/names/🧪 elements 📊.csv](negative/names/%F0%9F%A7%AA%20elements%20%F0%9F%93%8A.csv) | [csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv) | naming | Emoji (outside the Basic Multilingual Plane) and spaces. | Read normally; keep and display the name exactly (4-byte UTF-8 characters intact). | 482 bytes |
+
+### Edge-valid files
+
+These 10 files are unusual but valid. A robust reader opens them normally; rejecting one is a failure in the other direction.
+
+| File | What is unusual | Expected behaviour |
+|---|---|---|
+| [negative/csv/blank-lines-and-padding.csv](negative/csv/blank-lines-and-padding.csv) | The header and the first five elements, with two blank lines and a line of three spaces before them, two blank lines and a tab-only line after, and a space on each side of every unquoted, non-empty field. | Read normally: skip blank lines and trim (or keep, as configured) the spaces; 5 data rows. |
+| [negative/csv/header-only.csv](negative/csv/header-only.csv) | Only the header row; no data rows. | Read normally: 32 columns and zero rows. |
+| [negative/csv/semicolon-decimal-comma.csv](negative/csv/semicolon-decimal-comma.csv) | Semicolon delimiters with decimal commas (1,008 for 1.008), as written by European-locale spreadsheets. | Read normally if delimiter detection is supported (32 columns, decimal commas kept or parsed); else reject clearly. |
+| [negative/images/cmyk.jpg](negative/images/cmyk.jpg) | Converted to CMYK and saved as a four-channel JPEG (with the Adobe marker), EXIF and comment kept. | Read normally: convert CMYK to RGB with the right colours (not inverted); never reject it as corrupt. |
+| [negative/images/exif-orientation-6.jpg](negative/images/exif-orientation-6.jpg) | EXIF Orientation set to 6 (rotate 90 degrees clockwise to display); the pixels are unchanged. | Read normally and apply the orientation (display 975 x 1800, upright), or ignore it consistently. |
+| [negative/images/exif-orientation-8.jpg](negative/images/exif-orientation-8.jpg) | EXIF Orientation set to 8 (rotate 90 degrees counter-clockwise to display); the pixels are unchanged. | Read normally and apply the orientation (display 975 x 1800, upright), or ignore it consistently. |
+| [negative/images/rgb-16-bit.png](negative/images/rgb-16-bit.png) | The same chart as a 48-bit PNG (16 bits per channel, 1800 x 975), attribution chunks kept. | Read normally: reduce to 8 bits per channel for display; never reject it or show noise. |
+| [negative/xlsx/dimension-mismatch.xlsx](negative/xlsx/dimension-mismatch.xlsx) | The Elements sheet's &lt;dimension&gt; says A1 although the data runs to AF119. | Read normally: all 119 rows and 32 columns; never trust the dimension element over the cells. |
+| [negative/xlsx/formulas-without-cached-values.xlsx](negative/xlsx/formulas-without-cached-values.xlsx) | Every formula cell's cached &lt;v&gt; value is removed (67 cells on the summary sheets); the formulas remain. | Read normally: show the formula cells as empty or calculate them; never crash or show stale numbers. |
+| [negative/zip/empty-archive.zip](negative/zip/empty-archive.zip) | A valid zip with no entries: only the 22-byte end-of-central-directory record. | Read normally and report that the archive is empty. |
+
 ## Data notes
 
 - **Local time:** the UTC offset is the FIT activity message's `local_timestamp` minus its `timestamp`. No time zone is assumed, and every local-time column names its offset.
@@ -713,4 +1063,5 @@ Timestamps inside the files:
 - PDF and Markdown text and attribution.
 - That every image opens, with its attribution metadata and animation sizes.
 - That every link and image path in this README resolves.
-- A blocked-word scan of every file.
+- That every file in `negative/` is in its manifest and every manifest entry exists; that each file is broken the way its entry says (the entry's `checks`); and that no file is over 10 MiB or the folder over 60 MiB.
+- A blocked-word scan of every file, including the contents of the broken, nested and encrypted containers in `negative/`.

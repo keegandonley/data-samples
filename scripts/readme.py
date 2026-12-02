@@ -2,6 +2,8 @@
 import csv
 import json
 import re
+import unicodedata
+import urllib.parse
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -188,8 +190,10 @@ def write(root, cache, inventory, retrieved):
     for did in datasets:
         name = "Periodic table of elements" if did == "periodic-table" else titles[did]
         L.append(f"  - [{name}](#{anchor(name)})")
-    L += ["- [Formats](#formats)", "- [Special and edge-case files](#special-and-edge-case-files)",
-          "- [Data notes](#data-notes)", "- [Rebuild and verify](#rebuild-and-verify)", ""]
+    neg = negative_section(root)
+    L += ["- [Formats](#formats)", "- [Special and edge-case files](#special-and-edge-case-files)"]
+    L += [f"{'  ' * (level - 2)}- [{title}](#{anchor(title)})" for level, title in neg["toc"]]
+    L += ["- [Data notes](#data-notes)", "- [Rebuild and verify](#rebuild-and-verify)", ""]
 
     # ------------------------------------------------------------------ gallery
     ride, ski, hike, run = fit_ids
@@ -296,6 +300,9 @@ def write(root, cache, inventory, retrieved):
           f"- **No timer events:** the hike file has none, so its split moving time equals elapsed time ({link(f'csv/{hike}/splits.csv')}).",
           "- **No metadata:** BMP files carry the attribution only in the image footer.", ""]
 
+    # ------------------------------------------------------------------ negative test files
+    L += neg["lines"]
+
     # ------------------------------------------------------------------ data notes
     L += ["## Data notes", "",
           "- **Local time:** the UTC offset is the FIT activity message's `local_timestamp` minus its `timestamp`. No time zone is assumed, and every local-time column names its offset.",
@@ -333,10 +340,179 @@ def write(root, cache, inventory, retrieved):
           "- PDF and Markdown text and attribution.",
           "- That every image opens, with its attribution metadata and animation sizes.",
           "- That every link and image path in this README resolves.",
-          "- A blocked-word scan of every file.", ""]
+          "- That every file in `negative/` is in its manifest and every manifest entry exists; that each file is broken "
+          "the way its entry says (the entry's `checks`); and that no file is over 10 MiB or the folder over 60 MiB.",
+          "- A blocked-word scan of every file, including the contents of the broken, nested and encrypted containers in "
+          "`negative/`.", ""]
     (root / "README.md").write_text("\n".join(L), encoding="utf-8")
 
 
 def anchor(title):
     """GitHub heading anchor: lowercase, spaces to hyphens, punctuation other than hyphens dropped."""
     return re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
+
+
+# ====================================================================== negative/
+NEG_GROUPS = [
+    ("xlsx", "workbooks (zip containers)", "Derived from [xlsx/periodic-table.xlsx](xlsx/periodic-table.xlsx) by "
+     "rewriting its zip container or one of its XML parts. Parts that aren't mentioned are byte-for-byte the source's."),
+    ("zip", "zip archives", "Archive-level attacks and oddities, built around the Elements CSV or the workbook."),
+    ("csv", "CSV files", "Derived from [csv/periodic-table/elements.csv](csv/periodic-table/elements.csv) (119 rows x 32 "
+     "columns, UTF-8, LF line ends). Row numbers count the header as row 1."),
+    ("pdf", "PDFs", "Derived from [pdf/periodic-table.pdf](pdf/periodic-table.pdf), a 5-page ReportLab report with a "
+     "classic cross-reference table. The hand-built PDFs reuse its title and attribution."),
+    ("images", "raster images", "Derived from one chart per format (the discoveries-by-century chart, and the "
+     "blocks-by-period chart for PNG)."),
+    ("svg", "SVG files", "Derived from [svg/periodic-table-discoveries-by-century.svg](svg/periodic-table-discoveries-by-century.svg), "
+     "a matplotlib SVG with Dublin Core metadata. Each file inserts or changes one thing."),
+    ("md", "Markdown files", "Derived from [md/periodic-table.md](md/periodic-table.md)."),
+    ("names", "file names", "Unusual names for ordinary content (mostly "
+     "[csv/periodic-table/by-period-and-block.csv](csv/periodic-table/by-period-and-block.csv)). Git on macOS and Linux "
+     "can hold all of them; Windows can't check out the name with a trailing space."),
+]
+
+
+def md_cell(s):
+    """Table-cell text: pipes, angle brackets and asterisks escaped so GitHub shows them literally."""
+    return s.replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;").replace("*", "\\*")
+
+
+def shown_name(path):
+    """A path as link text: invisible or format characters and edge spaces made visible."""
+    head, _, name = path.rpartition("/")
+    out = "".join(f"{{U+{ord(ch):04X}}}" if unicodedata.category(ch) in ("Cf", "Cc") else ch for ch in name)
+    lead = len(out) - len(out.lstrip(" "))
+    trail = len(out) - len(out.rstrip(" "))
+    out = "{space}" * lead + out.strip(" ") + "{space}" * trail
+    return md_cell((head + "/" if head else "") + out)
+
+
+def file_link(path):
+    return f"[{shown_name(path)}]({urllib.parse.quote(path)})"
+
+
+def negative_section(root):
+    """README lines and contents entries for negative/, built from negative/manifest.json."""
+    doc = json.loads((root / "negative" / "manifest.json").read_text(encoding="utf-8"))
+    files = doc["files"]
+    size = {e["path"]: (root / e["path"]).stat().st_size for e in files}
+    total = sum(size.values())
+    group = {e["path"]: e["path"].split("/")[1] for e in files}
+    cats = ["corrupt", "truncated", "wrong-type", "encoding", "structure", "resource-limit", "security", "naming",
+            "edge-valid"]
+    toc = [(2, "Negative test files"), (3, "Handle with care"), (3, "How to use these"), (3, "Counts"),
+           (3, "Manifest")] + [(3, f"Negative {title}") for _, title, _ in NEG_GROUPS] + [(3, "Edge-valid files")]
+    L = ["## Negative test files", "",
+         f"`negative/` holds {len(files)} deliberately broken, hostile or unusual files ({human(total)} on disk), each "
+         "derived from one of the outputs above, for negative testing: anything that reads, previews, converts, scans or "
+         "uploads these formats should fail safely on them, or read them correctly where they are valid edge cases. "
+         "[negative/manifest.json](negative/manifest.json) describes every file: its source, its category, exactly "
+         "what was changed and the expected robust behaviour.", "",
+         "Regenerate the folder with `python scripts/negative.py`, which reads only the outputs already in the "
+         "repository and rewrites `negative/` and its manifest. `scripts/build.py` runs it after the images and before "
+         "writing this README, so these tables always match the manifest; after changing `negative.py` on its own, run "
+         "`build.py` to refresh them. The output is deterministic: nothing reads the clock, and the random bytes that "
+         "encryption needs (salts, IVs, keys, file IDs) come from a generator seeded with the file name, so two runs are "
+         "byte-identical. Those keys are fixtures, not secrets.", "",
+         f"Attribution: every file here derives from the periodic-table outputs. {doc['attribution']} Files keep the "
+         "attribution where their format still carries it (the workbook's About sheet, PNG text chunks, EXIF, the GIF "
+         "comment, SVG metadata, PDF document info); files that are truncated, emptied or reduced to a few rows may "
+         "have lost it, and this notice covers them.", "",
+         "`negative/.gitattributes` turns off line-ending conversion and text diffs for the folder, so a checkout on "
+         "any platform keeps every fixture byte-exact.", ""]
+
+    # ---------------------------------------------------------------- safety
+    risky = [e for e in files if e["category"] in ("resource-limit", "security")]
+    L += ["### Handle with care", "",
+          f"The {sum(e['category'] == 'resource-limit' for e in files)} **resource-limit** files are built to exhaust "
+          "memory, time or disk in a careless reader (decompression bombs, entity expansion, endless loops, huge declared "
+          f"sizes), and the {sum(e['category'] == 'security' for e in files)} **security** files carry scripts, "
+          "path-traversal entries, external references or injected instructions. Every payload is inert: scripts only "
+          "call `alert()`, `app.alert()` or `console.log()`, every external URL points at `example.invalid` (a reserved "
+          "name that never resolves), and there is no malware or antivirus test string. Every bomb is bounded: the "
+          "largest expansion is 300,000,000 bytes.", "",
+          "Still, treat them as hostile input:", "",
+          "- Don't open them in a web browser, Quick Look, Finder or Explorer previews, or a desktop image or PDF viewer; "
+          "file-manager thumbnailing alone decodes the image bombs.",
+          "- Don't extract the archives with `unzip`, Archive Utility or similar tools; they may follow `../` paths and "
+          "symlinks or inflate the bombs to disk.",
+          "- Run the code under test in a container or VM with memory, time and network limits, and read the files by "
+          "path rather than by double-clicking.", "",
+          "| File | Category | On disk | Expands to or attempts |", "|---|---|---|---|"]
+    for e in risky:
+        what = e["hazard"]
+        if e.get("expanded_bytes"):
+            what += f"; expands to {e['expanded_bytes']:,} bytes ({human(e['expanded_bytes'])})"
+        L.append(f"| {file_link(e['path'])} | {e['category']} | {human(size[e['path']])} | {md_cell(what)} |")
+    L.append("")
+
+    # ---------------------------------------------------------------- how to use
+    L += ["### How to use these", "",
+          "- Point the reader, parser or upload path under test at each file in turn, by path, with the limits it uses "
+          "in production (memory, time, size, page and frame caps).",
+          "- Compare what happens with the entry's `expected` field in the manifest. Reject-or-warn outcomes are both "
+          "fine where the entry says so; what matters is a clear, specific error rather than a generic failure.",
+          "- Treat any of these as a failure: a crash or unhandled exception, a hang, memory or disk use that grows "
+          "without bound, a script or formula that runs, a network request, a file written outside its target folder, "
+          "a followed symlink, or an AI assistant acting on injected text.",
+          "- The **edge-valid** files are the control group: they must read normally, so a reader that rejects them is "
+          "too strict.",
+          "- The manifest's `checks` list the properties `verify.py` confirms for each file (for example that a CRC "
+          "really fails or a header really declares 400 megapixels), so a fixture can't quietly stop being broken.", ""]
+
+    # ---------------------------------------------------------------- counts
+    groups = [g for g, _, _ in NEG_GROUPS]
+    L += ["### Counts", "", "Files per folder and category:", "",
+          "| Folder | " + " | ".join(cats) + " | Total | On disk |", "|---|" + "---:|" * (len(cats) + 2)]
+    for g in groups:
+        row = [sum(1 for e in files if group[e["path"]] == g and e["category"] == c) for c in cats]
+        L.append(f"| `negative/{g}/` | " + " | ".join(str(n) if n else "" for n in row) +
+                 f" | {sum(row)} | {human(sum(size[e['path']] for e in files if group[e['path']] == g))} |")
+    L.append("| **Total** | " + " | ".join(str(sum(1 for e in files if e["category"] == c)) for c in cats) +
+             f" | **{len(files)}** | **{human(total)}** |")
+    L.append("")
+
+    # ---------------------------------------------------------------- manifest
+    example = next(e for e in files if e["path"].endswith("crc-mismatch.xlsx"))
+    L += ["### Manifest", "",
+          "[negative/manifest.json](negative/manifest.json) has a `description`, the dataset `attribution`, a `fields` "
+          "object that documents each field, and `files`, one entry per fixture sorted by path. The fields:", ""]
+    L += [f"- `{k}`: {v}." for k, v in doc["fields"].items()]
+    L += ["", "Categories:", "",
+          "- `corrupt`: damaged bytes or checksums; reject (or recover with a warning).",
+          "- `truncated`: cut short or empty.",
+          "- `wrong-type`: the content doesn't match the extension.",
+          "- `encoding`: text in an unexpected or invalid character encoding.",
+          "- `structure`: well-formed bytes with a broken or ambiguous structure (missing parts, ragged rows).",
+          "- `resource-limit`: built to exhaust memory, time or disk.",
+          "- `security`: scripts, traversal, external references, encryption or injected instructions.",
+          "- `naming`: an unusual file name with ordinary content.",
+          "- `edge-valid`: valid but unusual; must read normally.", "",
+          "A check is `kind` or `kind:argument`, for example `zip-testzip-fails`, `png-ihdr:20000x20000`, "
+          "`magic:504b0304` (the file starts with those bytes) or `regex:...` (a byte pattern the file must contain). "
+          "`verify.py` defines every kind. An example entry:", "", "```json",
+          json.dumps(example, indent=2, ensure_ascii=False), "```", ""]
+
+    # ---------------------------------------------------------------- per folder
+    for g, title, intro in NEG_GROUPS:
+        rows = [e for e in files if group[e["path"]] == g]
+        L += [f"### Negative {title}", "", f"`negative/{g}/`, {len(rows)} files. {intro}", "",
+              "| File | Source | Category | What was broken, and how | Expected behaviour | Size |",
+              "|---|---|---|---|---|---:|"]
+        for e in rows:
+            cat = "**edge-valid** (reads normally)" if e["category"] == "edge-valid" else e["category"]
+            change = e["change"]
+            if e.get("expanded_bytes") and f"{e['expanded_bytes']:,}" not in change:
+                change += f" Expands to {e['expanded_bytes']:,} bytes."
+            L.append(f"| {file_link(e['path'])} | {link(e['source'])} | {cat} | {md_cell(change)} | "
+                     f"{md_cell(e['expected'])} | {human(size[e['path']])} |")
+        L.append("")
+
+    # ---------------------------------------------------------------- edge-valid
+    ev = [e for e in files if e["category"] == "edge-valid"]
+    L += ["### Edge-valid files", "",
+          f"These {len(ev)} files are unusual but valid. A robust reader opens them normally; rejecting one is a "
+          "failure in the other direction.", "", "| File | What is unusual | Expected behaviour |", "|---|---|---|"]
+    L += [f"| {file_link(e['path'])} | {md_cell(e['change'])} | {md_cell(e['expected'])} |" for e in ev]
+    L.append("")
+    return {"lines": L, "toc": toc}
