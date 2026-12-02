@@ -292,7 +292,7 @@ L 777.6 354.24
    </g>
   </g>
   <g id="text_26">
-   <text style="font-size: 9px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="8.64" y="406.08" transform="rotate(-0 8.64 406.08)">Zones are 50/60/70/80/90% bands of this activity's max HR (174 bpm). Times are h:mm:ss with share of the total.</text>
+   <text style="font-size: 9px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="8.64" y="406.08" transform="rotate(-0 8.64 406.08)">Zones are 50/60/70/80/90/100% bands of this activity's max HR (174 bpm). Times are h:mm:ss with share of the total.</text>
   </g>
   <g id="text_27">
    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="8.64" y="426.862359" transform="rotate(-0 8.64 426.862359)">FIT activity recordings by hypothesis.sh (https://hypothesis.sh/datasets/fit_activities), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).</text>

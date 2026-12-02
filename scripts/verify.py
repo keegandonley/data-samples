@@ -142,7 +142,18 @@ for folder in IMAGE_FORMATS:
 for a in anim:
     print(f"  animated {a}")
 
-# 6. blocked words in every file (xlsx parts unzipped, PDF text and metadata, everything else as bytes)
+# 6. every link and image path in README.md resolves to a file
+readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
+targets = re.findall(r"\]\(([^)\s]+)\)", readme_text) + re.findall(r'(?:src|href)="([^"]+)"', readme_text)
+local = [t for t in targets if not t.startswith(("http://", "https://", "#", "mailto:"))]
+broken = sorted({t for t in local if not (ROOT / t).is_file()})
+anchors = [t for t in targets if t.startswith("#")]
+heads = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", readme_text, re.M)}
+bad_anchor = sorted({t for t in anchors if t[1:] not in heads})
+check(not broken and not bad_anchor, f"README links that don't resolve: {broken + bad_anchor}")
+print(f"README links: {len(local)} file links/images and {len(anchors)} anchors checked, broken: {broken + bad_anchor or 'none'}")
+
+# 7. blocked words in every file (xlsx parts unzipped, PDF text and metadata, everything else as bytes)
 scanned, hits = 0, []
 for dirpath, dirnames, filenames in os.walk(ROOT):
     dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS]

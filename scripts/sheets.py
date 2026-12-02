@@ -103,8 +103,8 @@ def number_display(v, fmt):
 
 # ------------------------------------------------------------------ dates and durations
 # Spreadsheet date-times and durations are day fractions. Seconds come from the stored day fraction the way
-# number formats compute them (86400 x fraction, floor, then round the remainder up from .5), so a pace of
-# exactly 26:02.5 stored as a fraction of a day shows the same whole seconds a spreadsheet shows.
+# number formats compute them (86400 x fraction, floor, then round a remainder above .5 up), so a pace of
+# exactly 26:02.5 stored as a fraction of a day shows 26:02, as a spreadsheet does.
 EPOCH = datetime(1899, 12, 30)
 
 
@@ -120,7 +120,7 @@ def _serial(v):
 
 
 def _whole_seconds(serial):
-    """(days, seconds into the day), rounded as number formats round."""
+    """(days, seconds into the day), rounded as number formats round them."""
     day = math.trunc(serial)
     secs = 86400 * (serial - day)
     t = math.floor(secs)
@@ -129,7 +129,7 @@ def _whole_seconds(serial):
         u = 0
     if u > 0.9999:
         u, t = 0, t + 1
-    if u >= 0.5:
+    if u > 0.5:   # an exact half second stays down, matching what spreadsheet formats display
         t += 1
     if t >= 86400:
         day, t = day + 1, t - 86400

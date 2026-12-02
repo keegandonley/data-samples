@@ -517,7 +517,7 @@ def render_all(data_dir, csv_dir, out):
         ax.set_xlabel("Minutes")
         ax.set_xlim(0, max(mins) * 1.25 if max(mins) else 1)
         basis = "Zones stored in the file" if ds.startswith("fort-worth") else \
-            f"Zones are 50/60/70/80/90% bands of this activity's max HR ({S('Max Heart Rate')} bpm)"
+            f"Zones are 50/60/70/80/90/100% bands of this activity's max HR ({S('Max Heart Rate')} bpm)"
         fig.text(0.01, 0.06, f"{basis}. Times are h:mm:ss with share of the total.", fontsize=9, color=INK2)
         footer(fig, ds)
         fig.subplots_adjust(bottom=0.18, left=0.13)
