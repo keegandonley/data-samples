@@ -2,6 +2,7 @@
 import json
 import time
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import date, datetime
 from pathlib import Path
 
@@ -63,3 +64,31 @@ def download(refresh=False, retrieved=None):
 def fixed_created(retrieved):
     """The fixed document timestamp used for every generated file: midnight of the retrieval date."""
     return datetime.strptime(retrieved, "%Y-%m-%d")
+
+
+XLSM_MAIN = "application/vnd.ms-excel.sheet.macroEnabled.main+xml"
+VBA_PROJECT_TYPE = "application/vnd.ms-office.vbaProject"
+VBA_PROJECT_REL = "http://schemas.microsoft.com/office/2006/relationships/vbaProject"
+
+
+def xlsm_package_problems(z):
+    """What a macro-enabled workbook's zip (a zipfile.ZipFile) fails to declare: the macro-enabled main content
+    type for xl/workbook.xml, the VBA project content type for xl/vbaProject.bin (by Override or the bin Default),
+    exactly one workbook relationship of the vbaProject type, targeting vbaProject.bin, and the part itself."""
+    problems = []
+    ct_ns = "{http://schemas.openxmlformats.org/package/2006/content-types}"
+    types = ET.fromstring(z.read("[Content_Types].xml"))
+    overrides = {o.get("PartName"): o.get("ContentType") for o in types.iter(ct_ns + "Override")}
+    defaults = {d.get("Extension", "").lower(): d.get("ContentType") for d in types.iter(ct_ns + "Default")}
+    if overrides.get("/xl/workbook.xml") != XLSM_MAIN:
+        problems.append(f"xl/workbook.xml has content type {overrides.get('/xl/workbook.xml')!r}, not {XLSM_MAIN}")
+    if overrides.get("/xl/vbaProject.bin", defaults.get("bin")) != VBA_PROJECT_TYPE:
+        problems.append(f"xl/vbaProject.bin has no {VBA_PROJECT_TYPE} content type")
+    rel_ns = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+    rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+    vba = [r.get("Target") for r in rels.iter(rel_ns + "Relationship") if r.get("Type") == VBA_PROJECT_REL]
+    if vba != ["vbaProject.bin"]:
+        problems.append(f"workbook vbaProject relationships target {vba}, not exactly ['vbaProject.bin']")
+    if "xl/vbaProject.bin" not in z.namelist():
+        problems.append("no xl/vbaProject.bin part")
+    return problems

@@ -2,11 +2,13 @@
 certifi==2026.11.20
 cffi==2.1.1
 charset-normalizer==3.5.3
+colorclass==2.2.2
 compact-json==1.8.2
 contourpy==1.4.0
 cramjam==2.14.0
 cryptography==51.0.0
 cycler==0.12.1
+easygui==0.98.3
 enum-tools==0.13.0
 et_xmlfile==2.0.0
 fonttools==4.69.1
@@ -19,8 +21,10 @@ msoffcrypto-tool==6.1.0
 numbers-parser==4.23.2
 numpy==2.5.5
 olefile==0.47
+oletools==0.60.2
 openpyxl==3.1.5
 packaging==26.4
+pcodedmp==1.2.6
 pillow==13.0.0
 pillow_heif==1.9.0
 protobuf==7.36.2

@@ -4,8 +4,9 @@
     python scripts/build.py --refresh    # download again first
     python scripts/build.py --retrieved 2026-12-02   # set the retrieval date written into the outputs
 
-Outputs: xlsx/; xls/ and xml/ (legacy Excel, see legacy_excel.py) and numbers/ (Apple Numbers, see
-apple_numbers.py), each converted from the finished .xlsx; csv/, md/, pdf/, the image folders (png/ jpg/ gif/
+Outputs: xlsx/; xlsm/ (the same workbooks with a small VBA project, see macro_workbooks.py); xls/ and xml/
+(legacy Excel, see legacy_excel.py) and numbers/ (Apple Numbers, see apple_numbers.py), each converted from the
+finished .xlsx; csv/, md/, pdf/, the image folders (png/ jpg/ gif/
 webp/ avif/ svg/ tiff/ bmp/ heic/), zip/ (valid zip archives of those outputs, see archives.py), negative/
 (broken files derived from those outputs, see negative.py) and README.md, which indexes them.
 """
@@ -20,6 +21,7 @@ import archives  # noqa: E402
 from common import CACHE, ROOT, download  # noqa: E402
 import fit  # noqa: E402
 import images  # noqa: E402
+import macro_workbooks  # noqa: E402
 from legacy_excel import write_spreadsheetml, write_xls  # noqa: E402
 import negative  # noqa: E402
 import periodic  # noqa: E402
@@ -46,6 +48,15 @@ def main():
     for fid in fit_ids:
         fit.build(CACHE / "fit_activities.json", fid, CACHE / "fit" / f"{fid}.fit", xdir / f"{fid}.xlsx", retrieved)
     print("workbooks written")
+
+    # The same workbooks as macro-enabled .xlsm files, written by the same builders with a VBA project added.
+    mdir = out / "xlsm"
+    mdir.mkdir(exist_ok=True)
+    macro_workbooks.build_periodic(CACHE / "periodic_table.json", mdir / "periodic-table.xlsm", retrieved)
+    for fid in fit_ids:
+        macro_workbooks.build_fit(CACHE / "fit_activities.json", fid, CACHE / "fit" / f"{fid}.fit", mdir / f"{fid}.xlsm",
+                                  retrieved)
+    print("macro-enabled workbooks written")
 
     (out / "md").mkdir(exist_ok=True)
     (out / "pdf").mkdir(exist_ok=True)

@@ -2,6 +2,7 @@
 
     python scripts/verify.py
 """
+import codecs
 import csv
 import io
 import json
@@ -27,6 +28,7 @@ from numbers_parser import (  # noqa: E402
     BoolCell, DateCell, Document, DurationCell, EmptyCell, NumberCell, RichTextCell, TextCell)
 from numbers_parser.constants import DECIMAL128_BIAS  # noqa: E402
 import olefile  # noqa: E402
+from oletools.olevba import VBA_Parser, VBA_Project  # noqa: E402
 from openpyxl import load_workbook  # noqa: E402
 from PIL import Image  # noqa: E402
 import pillow_heif  # noqa: E402
@@ -34,7 +36,8 @@ from pypdf import PasswordType, PdfReader  # noqa: E402
 import snappy  # noqa: E402
 import xlrd  # noqa: E402
 
-from common import IMAGE_FORMATS, ROOT, ordinal  # noqa: E402
+from common import IMAGE_FORMATS, ROOT, ordinal, xlsm_package_problems  # noqa: E402
+import macro_workbooks  # noqa: E402
 import sheets  # noqa: E402
 
 pillow_heif.register_heif_opener()
@@ -388,6 +391,279 @@ for sub, st in copy_stats.items():
     print(f"Copies {sub}/: {st['files']} files, {st['cells']:,} cells compared with the xlsx, {st['bad']} mismatches; "
           f"{formula_note}; attribution on About {st['attr']}/{st['files']}{props_note}")
 
+# 1c. xlsm/: the macro-enabled copies (see macro_workbooks.py). Each must hold the xlsx's parts unchanged apart from
+#     the VBA additions (code names, the .bin content type and relationship, the vbaProject.bin part), the same sheets
+#     and values, and the VBA project the builder intended, read back with olevba (oletools), which shares no code
+#     with scripts/vba.py. The VBA reader below (decompression, dir records, the compound-file tree) is written
+#     here from MS-OVBA and MS-CFB for the same reason, and is also what checks the broken projects in negative/xlsm/.
+class OvbaError(ValueError):
+    """A fault in VBA project data. `reason` names it: signature, chunk-signature, chunk-overrun, raw-chunk,
+    copy-before-chunk, chunk-too-long, short-chunk (MS-OVBA 2.4.1), truncated (dir records) or offset-past-end
+    (MODULEOFFSET)."""
+    def __init__(self, reason, detail):
+        super().__init__(f"{reason}: {detail}")
+        self.reason = reason
+
+
+def ovba_chunks(data):
+    """Yield the decompressed bytes of each chunk of a CompressedContainer (MS-OVBA 2.4.1.3.1), raising OvbaError at
+    the first fault. Only one chunk is held at a time: a copy token can't reach outside its chunk, and no chunk may
+    decompress to more than 4096 bytes, or to fewer unless it is the last (2.4.1.1.2)."""
+    if data[:1] != b"\x01":
+        raise OvbaError("signature", f"first byte {bytes(data[:1]).hex() or 'missing'}")
+    i, last = 1, 4096
+    while i < len(data):
+        if last != 4096:
+            raise OvbaError("short-chunk", f"the chunk before {i} decompressed to {last} bytes")
+        if len(data) - i < 2:
+            raise OvbaError("chunk-overrun", f"a 1-byte chunk header at {i}")
+        h = data[i] | data[i + 1] << 8
+        if (h >> 12) & 7 != 0b011:
+            raise OvbaError("chunk-signature", f"header {h:04x} at {i}")
+        end = i + (h & 0x0FFF) + 3
+        if end > len(data):
+            raise OvbaError("chunk-overrun", f"chunk at {i} ends at {end}, data ends at {len(data)}")
+        i += 2
+        if not h & 0x8000:
+            if end - i != 4096:
+                raise OvbaError("raw-chunk", f"raw chunk at {i - 2} holds {end - i} bytes")
+            yield bytes(data[i:end])
+            i, last = end, 4096
+            continue
+        buf = bytearray()
+        while i < end:
+            flags, i = data[i], i + 1
+            for bit in range(8):
+                if i >= end:
+                    break
+                if not flags >> bit & 1:
+                    if len(buf) >= 4096:
+                        raise OvbaError("chunk-too-long", f"literal at {i} is past 4096 decompressed bytes")
+                    buf.append(data[i])
+                    i += 1
+                    continue
+                if i + 2 > end:
+                    raise OvbaError("chunk-overrun", f"copy token at {i} runs past its chunk")
+                token, n, bits = data[i] | data[i + 1] << 8, len(buf), 4
+                while 1 << bits < n:
+                    bits += 1
+                offset, length = (token >> (16 - bits)) + 1, (token & (0xFFFF >> bits)) + 3
+                if offset > n:
+                    raise OvbaError("copy-before-chunk", f"copy token at {i} reaches {offset - n} bytes before its chunk")
+                if n + length > 4096:
+                    raise OvbaError("chunk-too-long", f"copy token at {i} ends past 4096 decompressed bytes")
+                start, done = n - offset, 0
+                while done < length:   # an overlapping copy repeats its source, so copy what exists, then again
+                    piece = buf[start + done:min(start + length, len(buf))]
+                    buf += piece
+                    done += len(piece)
+                i += 2
+        last = len(buf)
+        yield bytes(buf)
+
+
+def ovba_decompress(data):
+    return b"".join(ovba_chunks(data))
+
+
+def dir_records(d):
+    """[(id, payload)] of a decompressed dir stream, up to its terminator (0x0010). Every record is an id, a 4-byte
+    size and the payload, except PROJECTVERSION (0x0009), whose size field is a Reserved 4 followed by 6 bytes
+    (MS-OVBA 2.3.4.2.1.11)."""
+    out, i = [], 0
+    while i < len(d):
+        if i + 6 > len(d):
+            raise OvbaError("truncated", f"a record header at {i} runs past the end ({len(d)})")
+        rid, size = struct.unpack_from("<HI", d, i)
+        if rid == 0x0009:
+            size = 6
+        if i + 6 + size > len(d):
+            raise OvbaError("truncated", f"record {rid:04x} at {i} runs past the end ({len(d)})")
+        out.append((rid, d[i + 6:i + 6 + size]))
+        i += 6 + size
+        if rid == 0x0010:
+            return out
+    raise OvbaError("truncated", "no terminator record")
+
+
+def dir_info(d):
+    """{codepage, count, modules: [{name_bytes, name, stream, offset, type}]} from a decompressed dir stream."""
+    info, m = {"modules": []}, None
+    for rid, payload in dir_records(d):
+        if rid == 0x0003:
+            info["codepage"], = struct.unpack("<H", payload)
+        elif rid == 0x000F:
+            info["count"], = struct.unpack("<H", payload)
+        elif rid == 0x0019:   # MODULENAME starts a MODULE record
+            m = {"name_bytes": payload, "offset": 0}
+            info["modules"].append(m)
+        elif m is not None and rid == 0x0047:
+            m["name"] = payload.decode("utf-16-le")
+        elif m is not None and rid == 0x0032:   # MODULESTREAMNAME's UTF-16 copy
+            m["stream"] = payload.decode("utf-16-le")
+        elif m is not None and rid == 0x0031:
+            m["offset"], = struct.unpack("<I", payload)
+        elif m is not None and rid in (0x0021, 0x0022):
+            m["type"] = rid
+    return info
+
+
+def vba_bin(data):
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        return z.read("xl/vbaProject.bin")
+
+
+def vba_ole(data):
+    return olefile.OleFileIO(io.BytesIO(vba_bin(data)))
+
+
+def vba_dir(ole):
+    return dir_info(ovba_decompress(ole.openstream("VBA/dir").read()))
+
+
+def vba_module(info, name):
+    return next(m for m in info["modules"] if m.get("name") == name)
+
+
+def vba_source(ole, m):
+    """A module's decompressed source bytes: its stream from MODULEOFFSET on."""
+    raw = ole.openstream("VBA/" + m["stream"]).read()
+    if m["offset"] > len(raw):
+        raise OvbaError("offset-past-end", f"offset {m['offset']}, stream {len(raw)} bytes")
+    return ovba_decompress(raw[m["offset"]:])
+
+
+def project_kinds(ole, codec):
+    """{module name: Document | Module | Class} from the PROJECT stream (MS-OVBA 2.3.1.3)."""
+    out = {}
+    for line in ole.openstream("PROJECT").read().decode(codec).split("\r\n"):
+        key, _, value = line.partition("=")
+        if key in ("Document", "Module", "Class"):
+            out[value.split("/")[0]] = key
+    return out
+
+
+def cfb_tree_cycle(b):
+    """True if walking the compound file's directory tree from the root entry reaches an entry twice. The FAT and
+    the directory are read from the raw bytes, so no compound-file library has to survive the loop."""
+    shift, = struct.unpack_from("<H", b, 30)
+    n_fat, first_dir = struct.unpack_from("<I", b, 44)[0], struct.unpack_from("<I", b, 48)[0]
+    fat = []
+    for k in range(min(n_fat, 109)):
+        at = (struct.unpack_from("<I", b, 76 + 4 * k)[0] + 1) << shift
+        fat += struct.unpack_from(f"<{(1 << shift) // 4}I", b, at)
+    entries, s = b"", first_dir
+    while s < len(fat) and len(entries) < len(b):
+        entries += b[(s + 1) << shift:(s + 2) << shift]
+        s = fat[s]
+    seen, todo = set(), [0]
+    while todo:
+        sid = todo.pop()
+        if sid in seen:
+            return True
+        seen.add(sid)
+        todo += [x for x in struct.unpack_from("<III", entries, 128 * sid + 68) if x != 0xFFFFFFFF]
+    return False
+
+
+def olevba_project(data):
+    """olevba's reading of an .xlsm's project in strict mode: (VBA_Project, [VBA_Module])."""
+    ole = vba_ole(data)
+    project = VBA_Project(ole, "", "PROJECT", "VBA/dir", relaxed=False)
+    project.parse_project_stream()
+    list(project.parse_modules())
+    return project, project.modules
+
+
+def olevba_analysis(data):
+    """{(category, keyword)} from olevba's macro analysis of a file."""
+    parser = VBA_Parser("workbook.xlsm", data=data, relaxed=False)
+    try:
+        return {(kind, keyword) for kind, keyword, _ in parser.analyze_macros()}
+    finally:
+        parser.close()
+
+
+def xlsm_without_vba(name, xml):
+    """An .xlsm part with XlsxWriter's VBA additions taken out, so it can be compared with the .xlsx part."""
+    if name.startswith("xl/worksheets/sheet"):
+        return re.sub(rb'<sheetPr codeName="[A-Za-z0-9_]+"/>', b"", xml)
+    if name == "xl/workbook.xml":
+        return re.sub(rb' codeName="[^"]*"', b"", xml)
+    if name == "xl/_rels/workbook.xml.rels":
+        return re.sub(rb'<Relationship Id="rId\d+" Type="[^"]*/vbaProject" Target="vbaProject.bin"/>', b"", xml)
+    if name == "[Content_Types].xml":
+        return (xml.replace(b'<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/>', b"")
+                .replace(b"application/vnd.ms-excel.sheet.macroEnabled.main+xml",
+                         b"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"))
+    return xml
+
+
+want = sorted(f"{did}.xlsm" for did in datasets)
+have = sorted(p.name for p in (ROOT / "xlsm").iterdir() if not p.name.startswith(".")) if (ROOT / "xlsm").is_dir() else []
+check(have == want, f"xlsm/ holds {have}, expected {want}")
+xlsm_text = {}      # {xlsm path: [decompressed module sources]}, for the blocked-word scan in section 8
+xs = dict(files=0, cells=0, bad=0, modules=0, module_bad=0, flagged=[])
+for did in datasets:
+    rel = f"xlsm/{did}.xlsm"
+    if not (ROOT / rel).is_file():
+        continue
+    data, xs["files"] = (ROOT / rel).read_bytes(), xs["files"] + 1
+    book = books[did]
+    mb = sheets.read_book(ROOT / rel)
+    cells = {name: {(r, c): rows[r][c][1] for r in range(len(rows)) for c in range(len(rows[r]))}
+             for name, rows in mb.items()}
+    bad = compare(book, list(mb), cells, rel)
+    xs["cells"] += sum(len(rows) * (len(rows[0]) if rows else 0) for rows in book.values())
+    xs["bad"] += len(bad)
+    check(not bad, f"{rel}: {len(bad)} cells differ from the xlsx, e.g. {bad[:3]}")
+    with zipfile.ZipFile(ROOT / "xlsx" / f"{did}.xlsx") as zx, zipfile.ZipFile(ROOT / rel) as zm:
+        xn, mn = zx.namelist(), zm.namelist()
+        check(sorted(mn) == sorted(xn + ["xl/vbaProject.bin"]),
+              f"{rel}: parts {sorted(set(mn) ^ set(xn))} differ from the xlsx's beyond xl/vbaProject.bin")
+        declared = xlsm_package_problems(zm)   # before normalising, which only removes what is there
+        check(not declared, f"{rel}: macro-enabled package declarations missing: {declared}")
+        diff = [n for n in xn if n in mn and xlsm_without_vba(n, zm.read(n)) != zx.read(n)]
+        check(not diff, f"{rel}: parts differ from the xlsx's beyond the VBA additions: {diff}")
+        codes = [re.search(rb'<sheetPr codeName="([A-Za-z0-9_]+)"/>', zm.read(f"xl/worksheets/sheet{k}.xml"))
+                 for k in range(1, len(mb) + 1)]
+        codes = [m.group(1).decode() if m else None for m in codes]
+        check(b'<workbookPr codeName="ThisWorkbook"' in zm.read("xl/workbook.xml"),
+              f"{rel}: workbook.xml has no ThisWorkbook code name")
+    intended = macro_workbooks.project(did, list(mb))
+    ole = vba_ole(data)
+    info = vba_dir(ole)
+    codec = f"cp{info['codepage']}"
+    kinds = project_kinds(ole, codec)
+    try:
+        project, mods = olevba_project(data)
+    except Exception as ex:
+        project, mods = None, []
+        check(False, f"{rel}: olevba can't read the project strictly: {type(ex).__name__}: {ex}")
+    got = [(m.name, m.type, kinds.get(m.name), m.code) for m in mods]
+    kind_name = {"document": ("Document", 0x22), "standard": ("Module", 0x21), "class": ("Class", 0x22)}
+    exp = [(m.name, kind_name[m.kind][1], kind_name[m.kind][0], m.source) for m in intended.modules]
+    xs["modules"] += len(exp)
+    xs["module_bad"] += sum(g != e for g, e in zip(got, exp)) + abs(len(got) - len(exp))
+    check(got == exp, f"{rel}: olevba reads modules {[g[:3] for g in got if g not in exp][:3]}, which differ from "
+                      f"what macro_workbooks intended {[e[:3] for e in exp if e not in got][:3]}")
+    own = [vba_source(ole, m).decode(codec) for m in info["modules"]]
+    check(own == [m.code for m in mods], f"{rel}: olevba's module text differs from this script's decompression")
+    check(codes == [m.name for m in intended.modules if m.kind == "document"][1:],
+          f"{rel}: sheet code names {codes} don't match the document modules")
+    check(ole.openstream("VBA/_VBA_PROJECT").read() == bytes.fromhex("cc61ffff000100"),
+          f"{rel}: _VBA_PROJECT is not the 7-byte source-only form (version 0xFFFF, no performance cache)")
+    check(all(m["offset"] == 0 for m in info["modules"]) and not any(s[-1].startswith("__SRP_") for s in ole.listdir()),
+          f"{rel}: a module has a performance cache or the project has SRP streams")
+    flags = olevba_analysis(data)
+    odd = sorted(f for f in flags if f[0] != "Suspicious" or f[1] not in ("Hex Strings", "Base64 Strings"))
+    xs["flagged"] += [f"{rel}: {odd}"] if odd else []
+    check(not odd, f"{rel}: olevba flags {odd} (auto-run, shell, network or file access)")
+    xlsm_text[rel] = [s.encode("utf-8") for s in own]
+print(f"Macro-enabled xlsm/: {xs['files']} files, {xs['cells']:,} cells compared with the xlsx, {xs['bad']} mismatches; "
+      f"{xs['modules']} VBA modules read back by olevba, {xs['module_bad']} differ from the builder's; olevba "
+      f"auto-run/shell/network/file flags: {xs['flagged'] or 'none'}")
+
 # 2. text with CR LF survives into the CSVs (FIT session notes)
 crlf = 0
 for p in sorted((ROOT / "csv").glob("*/session.csv")):
@@ -479,7 +755,7 @@ CATEGORIES = {"corrupt", "truncated", "wrong-type", "encoding", "structure", "re
 MAGIC = {".png": [b"\x89PNG\r\n\x1a\n"], ".jpg": [b"\xff\xd8\xff"], ".gif": [b"GIF87a", b"GIF89a"], ".pdf": [b"%PDF-"],
          ".xlsx": [b"PK\x03\x04"], ".zip": [b"PK\x03\x04", b"PK\x05\x06"], ".tiff": [b"II*\x00", b"MM\x00*"],
          ".bmp": [b"BM"], ".svg": [b"<?xml", b"<svg"], ".xls": [b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"],
-         ".xml": [b"<?xml"], ".numbers": [b"PK\x03\x04"]}
+         ".xml": [b"<?xml"], ".numbers": [b"PK\x03\x04"], ".xlsm": [b"PK\x03\x04"]}
 BINARY = [m for ms in MAGIC.values() for m in ms if m not in (b"<?xml", b"<svg")] + [b"\xd0\xcf\x11\xe0"]
 
 
@@ -688,6 +964,9 @@ def neg_check(p, data, entry, check):
     if kind == "zip-member-regex":   # MEMBER:PATTERN, on the member's raw text (never parsed)
         member, _, pattern = arg.partition(":")
         return re.search(pattern.encode("latin-1"), zip_of(data).read(member)) is not None
+    if kind == "zip-member-no-regex":
+        member, _, pattern = arg.partition(":")
+        return re.search(pattern.encode("latin-1"), zip_of(data).read(member)) is None
     if kind == "zip-member-open-fails":
         return zip_raises(lambda: zip_of(data).open(arg).read(1))
     if kind.startswith("zip-") or kind.startswith("xlsx-"):
@@ -823,7 +1102,87 @@ def neg_check(p, data, entry, check):
         return Image.open(p).mode == arg
     if kind == "exif-orientation":
         return Image.open(p).getexif().get(0x0112) == int(arg)
+    if kind.startswith("vba-"):
+        return vba_check(data, kind, arg)
     raise ValueError(f"unknown check {check!r}")
+
+
+def vba_check(data, kind, arg):
+    """The vba-* checks of a negative .xlsm: its xl/vbaProject.bin read with olefile, olevba and this script's own
+    MS-OVBA reader (section 1c)."""
+    if kind == "vba-olevba-no-macros":
+        parser = VBA_Parser("workbook.xlsm", data=data, relaxed=False)
+        try:
+            return not parser.detect_vba_macros()
+        finally:
+            parser.close()
+    if kind == "vba-olevba-autoexec":
+        found = {keyword for category, keyword in olevba_analysis(data) if category == "AutoExec"}
+        return set(arg.split(",")) <= found
+    b = vba_bin(data)
+    if kind == "vba-bin-size":
+        return len(b) == int(arg)
+    if kind == "vba-bin-magic":
+        return b.startswith(bytes.fromhex(arg))
+    if kind == "vba-bin-magic-not":
+        return not b.startswith(bytes.fromhex(arg))
+    if kind == "vba-bin-text":
+        return b"\x00" not in b and not fails(lambda: b.decode("ascii"))
+    if kind == "vba-cfb-open-fails":
+        return fails(lambda: olefile.OleFileIO(io.BytesIO(b)))
+    if kind == "vba-fat-loop":
+        return ole_fat_loop(b)
+    if kind == "vba-cfb-tree-cycle":
+        return cfb_tree_cycle(b)
+    ole = olefile.OleFileIO(io.BytesIO(b))
+    if kind == "vba-stream-missing":
+        return not ole.exists(arg) and ole.exists("VBA/dir")
+    if kind == "vba-dir-truncated":
+        try:
+            dir_records(ovba_decompress(ole.openstream("VBA/dir").read()))
+        except OvbaError as e:
+            return e.reason == "truncated"
+        return False
+    info = vba_dir(ole)
+    if kind == "vba-codepage":
+        return info["codepage"] == int(arg)
+    if kind == "vba-codepage-unknown":
+        return fails(lambda: codecs.lookup(f"cp{info['codepage']}"))
+    if kind == "vba-module-count":
+        return info["count"] == len(info["modules"]) == int(arg)
+    if kind == "vba-duplicate-module-name":
+        return sum(m.get("name") == arg for m in info["modules"]) >= 2
+    if kind == "vba-olevba-reads":   # strict olevba and this script read the same modules and the same text
+        _, mods = olevba_project(data)
+        own = [vba_source(ole, m).decode(f"cp{info['codepage']}") for m in info["modules"]]
+        return len(mods) == len(own) > 0 and [m.code for m in mods] == own and all(own)
+    name, _, rest = arg.partition(":")
+    m = vba_module(info, name)
+    if kind == "vba-module-stream-missing":
+        return not ole.exists("VBA/" + m["stream"])
+    if kind == "vba-module-offset-past-end":
+        return m["offset"] > ole.get_size("VBA/" + m["stream"])
+    if kind == "vba-module-name-unicode":
+        return not name.isascii() and m["name_bytes"] == name.encode(f"cp{info['codepage']}")
+    if kind == "vba-module-error":
+        try:
+            vba_source(ole, m)
+        except OvbaError as e:
+            return e.reason == rest
+        return False
+    if kind == "vba-module-expands":   # counted chunk by chunk, never held whole
+        raw = ole.openstream("VBA/" + m["stream"]).read()[m["offset"]:]
+        return sum(len(c) for c in ovba_chunks(raw)) == int(rest) and len(raw) < int(rest) // 100
+    source = vba_source(ole, m)
+    if kind == "vba-module-regex":
+        return re.search(rest.encode("latin-1"), source) is not None
+    if kind == "vba-module-text":
+        codec, _, text = rest.partition(":")
+        return text in source.decode(codec)
+    if kind == "vba-module-attribute-only":
+        lines = source.decode("ascii").split("\r\n")
+        return lines[-1] == "" and all(line.startswith("Attribute ") for line in lines[:-1])
+    raise ValueError(f"unknown check {kind!r}")
 
 
 neg_entries, neg_checks, neg_bad, neg_total, neg_largest = {}, 0, [], 0, (0, "")
@@ -912,9 +1271,49 @@ def zip_chunks(data, depth=0):
             yield from zip_chunks(b"".join(kept), depth + 1)
 
 
+def vba_bin_parts(data):
+    """The bytes of every local zip entry named ...vbaProject.bin, found in the raw bytes (not via the central
+    directory, which may be broken), stored or inflated, up to 16 MiB each."""
+    for m in re.finditer(rb"PK\x03\x04", data):
+        s = m.start()
+        if s + 30 > len(data):
+            continue
+        method, = struct.unpack_from("<H", data, s + 8)
+        csize, = struct.unpack_from("<I", data, s + 18)
+        nlen, xlen = struct.unpack_from("<HH", data, s + 26)
+        if not data[s + 30:s + 30 + nlen].endswith(b"vbaProject.bin"):
+            continue
+        body = memoryview(data)[s + 30 + nlen + xlen:]
+        if method == 0:
+            yield bytes(body[:csize])
+        elif method == 8:
+            out = bytearray()
+            for piece in inflate(body, -15):
+                out += piece
+                if len(out) > 16 << 20:
+                    break
+            yield bytes(out)
+
+
+def vba_texts(project_bin):
+    """(offset, chunk) for every compressed VBA container in a project's raw bytes (a 0x01 byte followed by a
+    compressed chunk header), decompressed chunk by chunk until its first fault. The streams are read from their raw
+    sectors rather than through the compound file, so damaged projects are scanned too."""
+    for m in re.finditer(rb"\x01", project_bin):
+        i = m.start()
+        if i + 3 > len(project_bin) or project_bin[i + 2] >> 4 != 0xB:
+            continue
+        try:
+            for chunk in ovba_chunks(memoryview(project_bin)[i:]):
+                yield i, chunk
+        except OvbaError:
+            pass
+
+
 def content_chunks(data, entry):
     """(stream key, chunk) for every view of a file's content: the raw bytes, the bytes without NULs (UTF-16 text),
-    the decrypted workbook, each inflated zip entry, each ZipCrypto entry and each inflated PDF stream."""
+    the decrypted workbook, each inflated zip entry, each ZipCrypto entry, each inflated PDF stream and each
+    decompressed VBA container in an .xlsm's vbaProject.bin."""
     yield "raw", data
     yield "no-nul", data.replace(b"\x00", b"")
     password = entry.get("password")
@@ -927,6 +1326,10 @@ def content_chunks(data, entry):
     if b"PK\x03\x04" in data:
         for key, chunk in zip_chunks(data):
             yield ("zip",) + key, chunk
+    if b"vbaProject.bin" in data:
+        for n, project_bin in enumerate(vba_bin_parts(data)):
+            for offset, chunk in vba_texts(project_bin):
+                yield ("vba", n, offset), chunk
     if password and zipfile.is_zipfile(io.BytesIO(data)):
         z = zip_of(data)
         for n in z.namelist():
@@ -937,9 +1340,14 @@ def content_chunks(data, entry):
                 yield ("pdf", m.start()), chunk
 
 
+vba_scanned = set()   # negative/ files whose VBA source the scan actually decompressed (section 8's count)
+
+
 def negative_hits(p, data, entry):
     last, tail = None, b""
     for key, chunk in content_chunks(data, entry):
+        if isinstance(key, tuple) and key[0] == "vba":
+            vba_scanned.add(p.relative_to(ROOT).as_posix())
         if key != last:
             last, tail = key, b""
         buf = tail + chunk
@@ -1251,10 +1659,11 @@ print(f"Zip archives: {len(zip_present)} in zip/, {zip_entries} entries opened a
       f"dates, methods, attributes, UTF-8 flag and zip64 field as documented; {zip_mutants} deliberately broken copies "
       f"all rejected; problems: {zip_bad or 'none'}")
 
-# 8. blocked words in every file (xlsx and numbers parts unzipped, PDF text and metadata, the text the .xls, .xml and
-#    .numbers readers see (section 1b), everything else as bytes; negative/ files through negative_hits, which also
-#    opens their broken and encrypted containers)
-scanned, read_through, hits = 0, 0, []
+# 8. blocked words in every file (xlsx, xlsm and numbers parts unzipped, PDF text and metadata, the text the .xls, .xml
+#    and .numbers readers see (section 1b), the decompressed VBA source of each .xlsm (section 1c), everything else as
+#    bytes; negative/ files through negative_hits, which also opens their broken and encrypted containers and
+#    decompresses the VBA in each negative .xlsm)
+scanned, read_through, vba_read, hits = 0, 0, 0, []
 for dirpath, dirnames, filenames in os.walk(ROOT):
     dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS]
     for fn in filenames:
@@ -1270,9 +1679,10 @@ for dirpath, dirnames, filenames in os.walk(ROOT):
             if negative_hits(p, data, neg_entries.get(rel, {})):
                 hits.append(rel)
             continue
-        blobs = [data] + copy_text.get(rel, [])
+        blobs = [data] + copy_text.get(rel, []) + xlsm_text.get(rel, [])
         read_through += rel in copy_text
-        if fn.endswith((".xlsx", ".numbers")):
+        vba_read += rel in xlsm_text
+        if fn.endswith((".xlsx", ".xlsm", ".numbers")):
             with zipfile.ZipFile(p) as z:
                 blobs += [z.read(n) for n in z.namelist()]
         if fn.endswith(".pdf"):
@@ -1283,8 +1693,14 @@ for dirpath, dirnames, filenames in os.walk(ROOT):
             hits.append(str(p.relative_to(ROOT)))
 check(not hits, f"blocked words found in {hits}")
 check(read_through == len(copy_text), f"blocked-word scan read {read_through} of the {len(copy_text)} copies' text")
-print(f"Blocked-word scan: {scanned} files ({read_through} .xls/.xml/.numbers also through their readers), "
-      f"hits: {hits or 'none'}")
+check(vba_read == len(xlsm_text), f"blocked-word scan read the VBA source of {vba_read} of {len(xlsm_text)} .xlsm files")
+# Every negative .xlsm whose vbaProject.bin is a compound file, damaged or not, must have had VBA source to scan.
+with_project = {rel for rel in neg_entries if rel.endswith(".xlsm") and (ROOT / rel).is_file()
+                and any(b.startswith(b"\xd0\xcf\x11\xe0") for b in vba_bin_parts((ROOT / rel).read_bytes()))}
+check(with_project <= vba_scanned, f"blocked-word scan found no VBA source in {sorted(with_project - vba_scanned)}")
+print(f"Blocked-word scan: {scanned} files ({read_through} .xls/.xml/.numbers also through their readers, {vba_read} "
+      f".xlsm and {len(with_project & vba_scanned)} of the {len(with_project)} negative .xlsm with a compound-file "
+      f"project also as decompressed VBA source), hits: {hits or 'none'}")
 
 print("\nRESULT:", "PASS" if not failures else "FAIL")
 for f in failures:

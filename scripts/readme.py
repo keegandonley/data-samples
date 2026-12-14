@@ -1,5 +1,6 @@
 """Generate README.md: an index of every output file, built from the files themselves."""
 import csv
+import io
 import json
 import re
 import unicodedata
@@ -28,6 +29,21 @@ FORMAT_NOTES = {
               "Frozen header rows and autofilters; empty source values are empty cells, never 0.",
               "The ride workbook has {ride_sheets} sheets, including {undoc} sheets for FIT message types the FIT profile doesn't name.",
               "Text with CR LF line breaks is stored as `_x000D_` plus a line feed, the standard workbook escape."]),
+    "xlsm": ("The workbooks as macro-enabled Excel workbooks, each with a small VBA project about its own data. They are "
+             "written by the same code as the XLSX files, with the project added by `scripts/macro_workbooks.py`.",
+             ["The same sheets, cells, formats and document properties as the XLSX files. The only other changes are "
+              "the code names (the workbook's and each sheet's), the macro-enabled content type, and the VBA project "
+              "part with its relationship and content type.",
+              "Each VBA project has a ThisWorkbook module, a module for each sheet, one standard module and one class "
+              "module. In the periodic table workbook, ElementName, AtomicWeightOf and CountInBlock look elements up "
+              "by symbol or block. In the activity workbooks, KmToMiles, PacePerKm and LapSummary convert units and "
+              "summarise the Laps sheet, and the ski day's TotalVerticalDrop adds up its runs.",
+              "No macro runs on its own: there is no Workbook_Open, Auto_Open or other event handler. Nothing calls "
+              "Shell or uses the network or files.",
+              "The projects hold source code only, with no compiled code and no performance cache. `scripts/vba.py` "
+              "writes them from the MS-OVBA and MS-CFB specifications.",
+              "They haven't been opened in Excel or LibreOffice. `verify.py` reads every project back with olevba "
+              "(oletools)."]),
     "xls": ("The workbooks as legacy Excel 97-2003 files (BIFF8), converted from the XLSX files with xlwt.",
             ["The same sheets, in the same order, with the same value in every cell.",
              "Formula cells are still formulas and keep their cached results.",
@@ -134,6 +150,18 @@ def workbook_facts(p):
     return parts, formulas
 
 
+def xlsm_project(p):
+    """{Document | Module | Class: [module names]} from the PROJECT stream of an .xlsm's VBA project."""
+    with zipfile.ZipFile(p) as z, olefile.OleFileIO(io.BytesIO(z.read("xl/vbaProject.bin"))) as ole:
+        text = ole.openstream("PROJECT").read().decode("cp1252")
+    out = {"Document": [], "Module": [], "Class": []}
+    for line in text.split("\r\n"):
+        key, _, value = line.partition("=")
+        if key in out:
+            out[key].append(value.split("/")[0])
+    return out
+
+
 def xls_sheets(p):
     bk = xlrd.open_workbook(str(p), on_demand=True)
     n = bk.nsheets
@@ -186,14 +214,32 @@ def pdf_dates(root):
     return c if c == d else f"{c}`, `{d}"
 
 
-def xlsx_dates(root):
-    with zipfile.ZipFile(root / "xlsx" / "periodic-table.xlsx") as z:
+def xlsx_dates(root, path="xlsx/periodic-table.xlsx"):
+    with zipfile.ZipFile(root / path) as z:
         core = z.read("docProps/core.xml").decode("utf-8")
         zip_dates = sorted({i.date_time for i in z.infolist()})
     created = re.search(r"<dcterms:created[^>]*>([^<]+)<", core).group(1)
     modified = re.search(r"<dcterms:modified[^>]*>([^<]+)<", core).group(1)
     zd = ", ".join("{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}".format(*d) for d in zip_dates)
     return created, modified, zd
+
+
+def xlsm_timestamps(root):
+    """The README line for the .xlsm files' timestamps, read from the files: their document-property times and zip
+    entry dates (the same as the XLSX files'), and any time set in a VBA project's compound file (none is)."""
+    dates = {xlsx_dates(root, f"xlsm/{p.name}") for p in sorted((root / "xlsm").glob("*.xlsm"))}
+    times = set()
+    for p in sorted((root / "xlsm").glob("*.xlsm")):
+        with zipfile.ZipFile(p) as z, olefile.OleFileIO(io.BytesIO(z.read("xl/vbaProject.bin"))) as ole:
+            times |= {t for e in ole.direntries if e for t in (e.createTime, e.modifyTime) if t}
+    same = dates == {xlsx_dates(root)}
+    line = ("- Macro-enabled workbooks (`.xlsm`): " +
+            ("the same document-property times and zip entry date as the XLSX files. " if same else
+             f"document-property times and zip entry dates {sorted(dates)}. "))
+    if times:
+        return line + f"The VBA projects' compound files set the times {sorted(map(str, times))}."
+    return line + ("The VBA project's compound file sets no creation or modification times, and the project's ID is "
+                   "a name-based UUID made from the dataset's name, so it is the same in every build.")
 
 
 def xls_dates(root):
@@ -279,6 +325,12 @@ def write(root, cache, inventory, retrieved):
         parts, formulas = workbook_facts(x)
         rows.append((f"xlsx/{did}.xlsx", "XLSX", x.stat().st_size,
                      f"{len(parts)} sheets (data rows): " + ", ".join(parts) + f". {formulas} formula cells, all with cached values."))
+        p = root / "xlsm" / f"{did}.xlsm"
+        mods = xlsm_project(p)
+        rows.append((f"xlsm/{did}.xlsm", "XLSM", p.stat().st_size,
+                     f"{len(parts)} sheets, the XLSX's sheets and values, with a VBA project: ThisWorkbook, "
+                     f"{len(mods['Document']) - 1} sheet modules, standard module {', '.join(mods['Module'])} and class "
+                     f"module {', '.join(mods['Class'])}"))
         p = root / "xls" / f"{did}.xls"
         rows.append((f"xls/{did}.xls", "XLS", p.stat().st_size, f"{xls_sheets(p)} sheets, converted from the XLSX"))
         p = root / "xml" / f"{did}.xml"
@@ -307,7 +359,8 @@ def write(root, cache, inventory, retrieved):
           "table of elements, and four real activity recordings in Garmin's FIT format (a road ride, a ski day, a hike and "
           "a run). Each dataset is turned into a workbook, CSVs, a Markdown report, a PDF report and a set of images in "
           f"{len(IMAGE_FORMATS)} image formats. Each workbook is also converted to legacy Excel (`.xls`), Excel 2003 XML "
-          "Spreadsheet (`.xml`) and Apple Numbers (`.numbers`). Every file here is generated by `scripts/build.py`, which "
+          "Spreadsheet (`.xml`) and Apple Numbers (`.numbers`), and built again as a macro-enabled workbook (`.xlsm`) "
+          "with a small VBA project. Every file here is generated by `scripts/build.py`, which "
           "also writes this README.", "",
           "## Attribution", "",
           f"- {pt['license']['attribution']} Upstream source: {pt['source']['name']} ({pt['source']['url']}), "
@@ -400,7 +453,7 @@ def write(root, cache, inventory, retrieved):
                                "(an empty \"Table 1\"), the same in every file, so they don't show the data."
                                if same_preview else ""}
     L += ["## Formats", ""]
-    for folder in ["xlsx", "xls", "xml", "numbers", "csv", "md", "pdf", "zip"] + IMAGE_FORMATS:
+    for folder in ["xlsx", "xlsm", "xls", "xml", "numbers", "csv", "md", "pdf", "zip"] + IMAGE_FORMATS:
         d = root / folder
         if not d.exists():
             continue
@@ -457,12 +510,14 @@ def write(root, cache, inventory, retrieved):
     L += ["## Rebuild and verify", "", "```",
           "python -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python scripts/build.py",
           ".venv/bin/python scripts/verify.py",
-          ".venv/bin/python -m unittest tests.test_legacy_excel tests.test_apple_numbers", "```", "",
+          ".venv/bin/python -m unittest tests.test_legacy_excel tests.test_apple_numbers tests.test_vba", "```", "",
           "`build.py` downloads both datasets and the four `.fit` files into `.cache/` (not committed) on the first run "
           "and reuses them afterwards; `--refresh` downloads them again. The retrieval date written into the outputs "
           "(About sheets, reports) is the date the cache was filled, unless `--retrieved YYYY-MM-DD` is given.", "",
-          "The unit tests check the `.xls`, `.xml` and `.numbers` converters against the XLSX files. They write their "
-          "output to a temporary folder and take a few minutes. Run them from the repository root, by module name as "
+          "The unit tests check the `.xls`, `.xml` and `.numbers` converters against the XLSX files. `tests.test_vba` "
+          "checks the VBA compression against the worked examples in MS-OVBA, reads the projects in `xlsm/` back with "
+          "olevba, and builds the `.xlsm` files and their negative fixtures twice to confirm the output is the same. "
+          "The tests write their output to a temporary folder and take a few minutes. Run them from the repository root, by module name as "
           "above: garmin-fit-sdk also installs a top-level package named `tests`, and the repository's own is found "
           "first only when the current directory is the repository root.", "",
           f"These files record a retrieval date of {retrieved}. To rebuild them byte for byte, pass that date and use the same "
@@ -474,6 +529,7 @@ def write(root, cache, inventory, retrieved):
           f"(`{xlsx_dates(root)[2]}`).",
           "- PDFs: the creation and modification dates and the document ID come from ReportLab's invariant mode, which uses "
           f"a fixed date (`{pdf_dates(root)}`), not the retrieval date.",
+          xlsm_timestamps(root),
           xls_timestamps(root),
           f"- Excel 2003 XML (`.xml`): the document properties' Created time is the retrieval date (`{created}`).",
           f"- Numbers: every zip entry carries the fixed date `{numbers_dates}`.",
@@ -491,6 +547,11 @@ def write(root, cache, inventory, retrieved):
           "(compared as CSV text); that formula cells are still formulas with cached results in the `.xls` and `.xml` "
           "files and plain values in the `.numbers` files; and that the attribution is on every About sheet and in "
           "the `.xml` document properties.",
+          "- That each `.xlsm` file has the XLSX's sheets and values, and the XLSX's parts byte for byte apart from the "
+          "code names, the macro-enabled content type and the VBA part; that olevba (oletools) reads back every "
+          "module's name, type and text as `macro_workbooks.py` defines them, and agrees with `verify.py`'s own "
+          "MS-OVBA reader; that each project is source only; and that olevba flags no auto-run, shell, network or "
+          "file access.",
           "- That every archive in `zip/` opens and passes its CRC test; that its entries are the expected ones and, "
           "except `README.txt` and the inner archive in `nested.zip`, byte-identical to the repository files they copy; "
           "and that the entry dates, compression methods, UTF-8 name flag and zip64 field are as documented.",
@@ -498,7 +559,8 @@ def write(root, cache, inventory, retrieved):
           "- That every file in `negative/` is in its manifest and every manifest entry exists; that each file is broken "
           "the way its entry says (the entry's `checks`); and that no file is over 10 MiB or the folder over 60 MiB.",
           "- A blocked-word scan of every file, including the contents of the archives in `zip/` and of the broken, nested and "
-          "encrypted containers in `negative/`. The `.xls`, `.xml` and `.numbers` files are also read through their readers, because their "
+          "encrypted containers in `negative/`, and the decompressed VBA source of every `.xlsm`, the broken ones in "
+          "`negative/xlsm/` included. The `.xls`, `.xml` and `.numbers` files are also read through their readers, because their "
           "text isn't all plain bytes (UTF-16 text, XML character references, compressed Numbers data).", ""]
     (root / "README.md").write_text("\n".join(L), encoding="utf-8")
 
@@ -515,6 +577,9 @@ NEG_GROUPS = [
     ("xls", "legacy Excel workbooks", "Derived from [xls/periodic-table.xls](xls/periodic-table.xls), a BIFF8 workbook in "
      "an OLE2 compound file, by damaging the compound file or by saving other content under the extension. There is no "
      "encrypted .xls: the pinned msoffcrypto-tool can decrypt BIFF files but not create them."),
+    ("xlsm", "macro-enabled workbooks", "Derived from [xlsm/periodic-table.xlsm](xlsm/periodic-table.xlsm) by changing "
+     "its VBA project (xl/vbaProject.bin): damaging the compound file, the compressed streams or the dir records, "
+     "replacing the part, or adding modules and macros. Parts that aren't mentioned are byte-for-byte the source's."),
     ("xml", "SpreadsheetML files", "Derived from [xml/periodic-table.xml](xml/periodic-table.xml), an Excel 2003 XML "
      "Spreadsheet. Each file changes one thing in the text."),
     ("numbers", "Numbers documents", "Derived from [numbers/periodic-table.numbers](numbers/periodic-table.numbers), a zip of "
@@ -593,12 +658,12 @@ def negative_section(root):
     L += ["### Handle with care", "",
           f"The {sum(e['category'] == 'resource-limit' for e in files)} **resource-limit** files are built to exhaust "
           "memory, time or disk in a careless reader (decompression bombs, entity expansion, endless loops, huge declared "
-          f"sizes), and the {sum(e['category'] == 'security' for e in files)} **security** files carry scripts, "
+          f"sizes), and the {sum(e['category'] == 'security' for e in files)} **security** files carry scripts, macros, "
           "path-traversal entries, external references or injected instructions. Every bomb is bounded: the largest "
           f"expansion is {biggest['expanded_bytes']:,} bytes ({human(biggest['expanded_bytes'])}, "
           f"{file_link(biggest['path'])}). Every network address a fixture adds is on `example.invalid`, a reserved name "
           "that never resolves (`verify.py` checks this), and there is no malware or antivirus test string.", "",
-          f"{len(active)} files carry active content: scripts, formulas, external entities, archive entries that escape "
+          f"{len(active)} files carry active content: scripts, macros, formulas, external entities, archive entries that escape "
           "their folder, and instructions aimed at AI assistants. None of it acts unless a reader runs, evaluates, "
           "extracts or follows it. This is what each would do:", "",
           "| File | Active content, and what it would do if run |", "|---|---|"]
@@ -607,6 +672,7 @@ def negative_section(root):
           "Still, treat them as hostile input:", "",
           "- Don't open them in a web browser, Quick Look, Finder or Explorer previews, or a desktop image or PDF viewer; "
           "file-manager thumbnailing alone decodes the image bombs.",
+          "- Don't open the `.xlsm` files in Excel, LibreOffice or another spreadsheet app with macros enabled.",
           "- Don't extract the archives with `unzip`, Archive Utility or similar tools; they may follow `../` paths and "
           "symlinks or inflate the bombs to disk.",
           "- Run the code under test in a container or VM with memory, time and network limits, and read the files by "
